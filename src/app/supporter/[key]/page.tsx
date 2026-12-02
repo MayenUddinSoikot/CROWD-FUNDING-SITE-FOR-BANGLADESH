@@ -130,6 +130,7 @@ export default async function SupporterPage({
               <Card className="overflow-hidden">
                 <PostMedia
                   imageUrl={post.image_url}
+                  imageUrls={post.image_urls}
                   videoUrl={post.video_url}
                   alt={post.title}
                 />

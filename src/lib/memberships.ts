@@ -30,6 +30,8 @@ export type PostTeaser = {
   title: string;
   body: string | null;
   image_url: string | null;
+  /** Every photo on the post. Null on a locked one, like the rest. */
+  image_urls: string[] | null;
   video_url: string | null;
   locked: boolean;
   created_at: string;
@@ -40,6 +42,7 @@ export type CreatorPost = {
   title: string;
   body: string | null;
   image_url: string | null;
+  image_urls: string[] | null;
   video_url: string | null;
   members_only?: boolean;
   created_at: string;
@@ -90,7 +93,7 @@ export async function getPublicPosts(
   try {
     const { data, error } = await getSupabaseClient()
       .from("public_creator_posts")
-      .select("id, title, body, image_url, video_url, created_at")
+      .select("id, title, body, image_url, image_urls, video_url, created_at")
       .eq("creator_id", creatorId)
       .order("created_at", { ascending: false })
       .limit(limit);
@@ -112,7 +115,9 @@ export async function getPostTeasers(
   try {
     const { data, error } = await getSupabaseClient()
       .from("public_creator_post_teasers")
-      .select("id, title, body, image_url, video_url, locked, created_at")
+      .select(
+        "id, title, body, image_url, image_urls, video_url, locked, created_at"
+      )
       .eq("creator_id", creatorId)
       .order("created_at", { ascending: false })
       .limit(limit);

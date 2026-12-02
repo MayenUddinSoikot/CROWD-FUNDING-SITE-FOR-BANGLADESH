@@ -10,6 +10,7 @@ export type EditablePost = {
   title: string;
   body: string | null;
   image_url: string | null;
+  image_urls: string[] | null;
   video_url: string | null;
   members_only: boolean;
   created_at: string;
@@ -31,16 +32,24 @@ export function PostRow({
   userId: string;
 }) {
   const [editing, setEditing] = useState(false);
-  const has = post.image_url ? "Photo" : post.video_url ? "Video" : null;
+  const shots = post.image_urls?.length
+    ? post.image_urls
+    : post.image_url
+      ? [post.image_url]
+      : [];
+  const bits = [
+    shots.length === 1 ? "1 photo" : shots.length > 1 ? `${shots.length} photos` : null,
+    post.video_url ? "Video" : null,
+  ].filter(Boolean);
 
   return (
     <Card className="p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 gap-3">
-          {post.image_url ? (
+          {shots[0] ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
-              src={post.image_url}
+              src={shots[0]}
               alt=""
               className="h-14 w-20 shrink-0 rounded-lg bg-track object-cover"
             />
@@ -50,7 +59,7 @@ export function PostRow({
             <span className="text-xs text-muted">
               {when(post.created_at)} ·{" "}
               {post.members_only ? "Supporters only" : "Public"}
-              {has ? ` · ${has}` : ""}
+              {bits.length > 0 ? ` · ${bits.join(" · ")}` : ""}
             </span>
           </span>
         </div>

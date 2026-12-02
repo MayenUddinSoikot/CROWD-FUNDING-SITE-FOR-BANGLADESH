@@ -21,3 +21,38 @@ using (
   bucket_id = 'campaign-media'
   and (storage.foldername(name))[1] = (auth.uid())::text
 );
+
+-- ---------------------------------------------------------------------
+-- A post carried exactly one photo. Creators want to show several — the
+-- work, the people, the before and after — so the photos become a list.
+-- image_url stays as the first one, because older posts and the
+-- dashboard thumbnails still read it.
+alter table public.creator_posts
+  add column if not exists image_urls text[];
+
+update public.creator_posts
+set image_urls = array[image_url]
+where image_url is not null and image_urls is null;
+
+comment on column public.creator_posts.image_urls is
+  'Every photo on the post, in display order. image_url mirrors the first for backwards compatibility.';
+
+-- The public views carry the gallery too, and a locked post must not
+-- leak its photos: image_urls is blanked exactly like image_url.
+create or replace view public.public_creator_posts as
+  select id, creator_id, title, body, image_url, video_url, created_at, image_urls
+  from public.creator_posts
+  where not members_only;
+
+create or replace view public.public_creator_post_teasers as
+  select
+    id,
+    creator_id,
+    title,
+    case when members_only then null::text else body end as body,
+    case when members_only then null::text else image_url end as image_url,
+    case when members_only then null::text else video_url end as video_url,
+    members_only as locked,
+    created_at,
+    case when members_only then null::text[] else image_urls end as image_urls
+  from public.creator_posts;

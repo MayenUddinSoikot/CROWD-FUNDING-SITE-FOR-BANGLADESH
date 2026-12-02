@@ -80,7 +80,7 @@ export async function addPost(
 
   const title = String(formData.get("title") ?? "").trim();
   const body = String(formData.get("body") ?? "").trim().slice(0, 5000);
-  const imageUrl = String(formData.get("image_url") ?? "").trim();
+  const images = photoList(formData);
   const videoUrl = String(formData.get("video_url") ?? "").trim();
   const membersOnly = formData.get("members_only") === "on";
 
@@ -92,7 +92,8 @@ export async function addPost(
       creator_id: user.id,
       title,
       body: body || null,
-      image_url: imageUrl || null,
+      image_url: images[0] ?? null,
+      image_urls: images.length > 0 ? images : null,
       video_url: videoUrl || null,
       members_only: membersOnly,
     })
@@ -113,6 +114,17 @@ export async function addPost(
   };
 }
 
+
+/** Up to ten photos, in the order the creator arranged them. image_url
+    keeps the first one, because the dashboard thumbnail and every post
+    written before the gallery existed still read it. */
+function photoList(formData: FormData): string[] {
+  return formData
+    .getAll("image_urls")
+    .map((v) => String(v).trim())
+    .filter((v) => /^https?:\/\//.test(v))
+    .slice(0, 10);
+}
 
 /** A post appears on the dashboard, on the posts screen and on the
     public page. Refresh all three, or a creator edits something and
@@ -143,7 +155,7 @@ export async function updatePost(
   const id = String(formData.get("id") ?? "").trim();
   const title = String(formData.get("title") ?? "").trim();
   const body = String(formData.get("body") ?? "").trim().slice(0, 5000);
-  const imageUrl = String(formData.get("image_url") ?? "").trim();
+  const images = photoList(formData);
   const videoUrl = String(formData.get("video_url") ?? "").trim();
   const membersOnly = formData.get("members_only") === "on";
 
@@ -157,7 +169,8 @@ export async function updatePost(
     .update({
       title,
       body: body || null,
-      image_url: imageUrl || null,
+      image_url: images[0] ?? null,
+      image_urls: images.length > 0 ? images : null,
       video_url: videoUrl || null,
       members_only: membersOnly,
     })

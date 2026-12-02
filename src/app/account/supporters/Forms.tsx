@@ -110,7 +110,7 @@ export function PostForm({ userId }: { userId: string }) {
   const [state, action, pending] = useActionState(addPost, undefined);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
+  const [photos, setPhotos] = useState<string[]>([]);
   const [videoUrl, setVideoUrl] = useState("");
   const [membersOnly, setMembersOnly] = useState(false);
 
@@ -124,7 +124,7 @@ export function PostForm({ userId }: { userId: string }) {
     setLastSaved(state.saved);
     setTitle("");
     setBody("");
-    setImageUrl("");
+    setPhotos([]);
     setVideoUrl("");
   }
 
@@ -157,9 +157,9 @@ export function PostForm({ userId }: { userId: string }) {
 
       <PostMediaUpload
         userId={userId}
-        image={imageUrl}
+        photos={photos}
         video={videoUrl}
-        onImage={setImageUrl}
+        onPhotos={setPhotos}
         onVideo={setVideoUrl}
       />
 
@@ -205,6 +205,7 @@ export function PostEditForm({
     title: string;
     body: string | null;
     image_url: string | null;
+    image_urls: string[] | null;
     video_url: string | null;
     members_only: boolean;
   };
@@ -213,7 +214,13 @@ export function PostEditForm({
   const [state, action, pending] = useActionState(updatePost, undefined);
   const [title, setTitle] = useState(post.title);
   const [body, setBody] = useState(post.body ?? "");
-  const [imageUrl, setImageUrl] = useState(post.image_url ?? "");
+  const [photos, setPhotos] = useState<string[]>(
+    post.image_urls?.length
+      ? post.image_urls
+      : post.image_url
+        ? [post.image_url]
+        : []
+  );
   const [videoUrl, setVideoUrl] = useState(post.video_url ?? "");
   const [membersOnly, setMembersOnly] = useState(post.members_only);
 
@@ -249,9 +256,9 @@ export function PostEditForm({
 
       <PostMediaUpload
         userId={userId}
-        image={imageUrl}
+        photos={photos}
         video={videoUrl}
-        onImage={setImageUrl}
+        onPhotos={setPhotos}
         onVideo={setVideoUrl}
       />
 

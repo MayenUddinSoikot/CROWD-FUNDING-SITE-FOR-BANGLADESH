@@ -23,7 +23,9 @@ export default async function PostsPage() {
   const [{ data }, { data: profile }] = await Promise.all([
     supabase
       .from("creator_posts")
-      .select("id, title, body, image_url, video_url, members_only, created_at")
+      .select(
+        "id, title, body, image_url, image_urls, video_url, members_only, created_at"
+      )
       .eq("creator_id", user.id)
       .order("created_at", { ascending: false }),
     supabase.from("profiles").select("username").eq("id", user.id).maybeSingle(),

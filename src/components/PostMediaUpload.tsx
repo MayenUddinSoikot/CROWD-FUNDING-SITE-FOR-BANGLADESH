@@ -3,19 +3,21 @@
 import { useRef, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { youtubeEmbedUrl } from "@/lib/types";
+import { compressImage, sizeLabel } from "@/lib/compress-image";
+import { uploadWithProgress } from "@/lib/upload-with-progress";
 
-/* A photo and a video on a creator's post, chosen from the phone they
+/* Photos and a video on a creator's post, straight off the phone they
    are holding.
 
-   The form used to ask for "Photo link (optional)" and a web address,
-   which assumes the picture is already hosted somewhere. It never is —
-   it is in the camera roll. */
+   Everything here exists because the first version did not: it took one
+   photo, gave no sign that anything was happening during an upload, and
+   handed a phone video to a single fetch that quietly died on mobile
+   data. */
 
 const BUCKET = "campaign-media";
-const MAX_PHOTO_MB = 10;
+const MAX_PHOTOS = 10;
+const MAX_PHOTO_MB = 25; // before compression; what lands is far smaller
 const MAX_VIDEO_MB = 50;
-/* Past this, a supporter on mobile data in Dhaka pays real money to
-   watch it. Allowed, but said out loud. */
 const HEAVY_VIDEO_MB = 8;
 
 function extensionOf(name: string): string {
@@ -23,163 +25,282 @@ function extensionOf(name: string): string {
   return m ? m[1].toLowerCase() : "bin";
 }
 
+function Bar({ pct, label }: { pct: number; label: string }) {
+  return (
+    <div className="mt-2" aria-live="polite">
+      <div className="flex items-baseline justify-between text-xs font-semibold">
+        <span>{label}</span>
+        <span className="tabular-nums text-brand">{pct}%</span>
+      </div>
+      <div className="mt-1 h-2 overflow-hidden rounded-full bg-track">
+        <div
+          className="h-full rounded-full bg-brand transition-[width] duration-200"
+          style={{ width: `${pct}%` }}
+          role="progressbar"
+          aria-valuenow={pct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function PostMediaUpload({
   userId,
-  image,
+  photos,
   video,
-  onImage,
+  onPhotos,
   onVideo,
 }: {
   userId: string;
-  image: string;
+  photos: string[];
   video: string;
-  onImage: (url: string) => void;
+  onPhotos: (urls: string[]) => void;
   onVideo: (url: string) => void;
 }) {
-  const [busy, setBusy] = useState<"photo" | "video" | null>(null);
+  const [photoJob, setPhotoJob] = useState<{ pct: number; label: string } | null>(null);
+  const [videoJob, setVideoJob] = useState<{ pct: number; label: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [link, setLink] = useState(youtubeEmbedUrl(video) ? video : "");
-  /* Files uploaded during this sitting. Pressing Remove on one of these
-     really deletes it, because it is a mistake being undone and nothing
-     else points at it yet. A photo that was already on a saved post is
-     only detached - the saved post may still need it if they cancel. */
-  const [freshlyUploaded] = useState<Set<string>>(() => new Set());
   const photoInput = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
+  /* Uploaded in this sitting and not yet saved against anything, so
+     Remove can really delete them. */
+  const [fresh] = useState<Set<string>>(() => new Set());
 
-  async function upload(file: File | undefined, kind: "photo" | "video") {
+  async function addPhotos(list: FileList | null) {
+    if (!list || list.length === 0) return;
+    setError(null);
+    setNote(null);
+
+    const files = Array.from(list);
+    const room = MAX_PHOTOS - photos.length;
+    if (room <= 0) {
+      setError(`That is already ${MAX_PHOTOS} photos, which is the limit.`);
+      return;
+    }
+    const taking = files.slice(0, room);
+    if (files.length > room) {
+      setNote(`Only the first ${room} were added — ${MAX_PHOTOS} is the limit.`);
+    }
+
+    const added: string[] = [];
+    let saved = 0;
+
+    for (let i = 0; i < taking.length; i++) {
+      const original = taking[i];
+      const counter = taking.length > 1 ? ` ${i + 1} of ${taking.length}` : "";
+
+      if (!original.type.startsWith("image/")) {
+        setError(`${original.name} is not a photo.`);
+        continue;
+      }
+      if (original.size > MAX_PHOTO_MB * 1024 * 1024) {
+        setError(
+          `${original.name} is ${sizeLabel(original.size)} — the limit is ${MAX_PHOTO_MB} MB.`
+        );
+        continue;
+      }
+
+      setPhotoJob({ pct: 0, label: `Preparing photo${counter}…` });
+      const { file, originalBytes, shrunk } = await compressImage(original);
+      if (shrunk) saved += originalBytes - file.size;
+
+      setPhotoJob({ pct: 0, label: `Uploading photo${counter}` });
+      const path = `${userId}/post-${crypto.randomUUID()}.${extensionOf(file.name)}`;
+      const result = await uploadWithProgress(BUCKET, path, file, (pct) =>
+        setPhotoJob({ pct, label: `Uploading photo${counter}` })
+      );
+      if ("error" in result) {
+        setError(`Could not upload ${original.name}: ${result.error}`);
+        continue;
+      }
+      fresh.add(result.url);
+      added.push(result.url);
+    }
+
+    setPhotoJob(null);
+    if (photoInput.current) photoInput.current.value = "";
+    if (added.length > 0) onPhotos([...photos, ...added]);
+    if (saved > 0) {
+      setNote(
+        `Shrunk before upload — ${sizeLabel(saved)} less to send, and faster for everyone who opens the post.`
+      );
+    }
+  }
+
+  async function addVideo(file: File | undefined) {
     if (!file) return;
     setError(null);
     setNote(null);
 
-    const wantsImage = kind === "photo";
-    if (!file.type.startsWith(wantsImage ? "image/" : "video/")) {
+    if (!file.type.startsWith("video/")) {
+      setError("That is not a video — pick an MP4 or MOV.");
+      return;
+    }
+    const mb = file.size / 1024 / 1024;
+    if (mb > MAX_VIDEO_MB) {
       setError(
-        wantsImage
-          ? "That is not a photo — pick a JPG or PNG."
-          : "That is not a video — pick an MP4 or MOV."
+        `That clip is ${sizeLabel(file.size)} and the limit is ${MAX_VIDEO_MB} MB. ` +
+          `Trim it shorter, or on an iPhone record at 720p (Settings → Camera → Record Video).`
       );
       return;
     }
 
-    const limit = wantsImage ? MAX_PHOTO_MB : MAX_VIDEO_MB;
-    const sizeMb = file.size / 1024 / 1024;
-    if (sizeMb > limit) {
-      setError(
-        `That file is ${sizeMb.toFixed(1)} MB and the limit is ${limit} MB.` +
-          (wantsImage ? "" : " Try a shorter clip.")
-      );
+    setVideoJob({ pct: 0, label: "Uploading video" });
+    const path = `${userId}/post-${crypto.randomUUID()}.${extensionOf(file.name)}`;
+    const result = await uploadWithProgress(BUCKET, path, file, (pct) =>
+      setVideoJob({ pct, label: "Uploading video" })
+    );
+    setVideoJob(null);
+    if (videoInput.current) videoInput.current.value = "";
+
+    if ("error" in result) {
+      setError(`Could not upload that video: ${result.error}`);
       return;
     }
-
-    setBusy(kind);
-    try {
-      const supabase = createBrowserSupabaseClient();
-      // The first folder must be your own user id: that is what the
-      // storage rule checks, so nobody can write into anyone else's.
-      const path = `${userId}/post-${crypto.randomUUID()}.${extensionOf(file.name)}`;
-      const { error: upErr } = await supabase.storage
-        .from(BUCKET)
-        .upload(path, file, { contentType: file.type });
-      if (upErr) {
-        setError(`Could not upload that: ${upErr.message}`);
-        return;
-      }
-      const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
-      freshlyUploaded.add(data.publicUrl);
-      if (wantsImage) {
-        onImage(data.publicUrl);
-      } else {
-        setLink("");
-        onVideo(data.publicUrl);
-        if (sizeMb > HEAVY_VIDEO_MB) {
-          setNote(
-            `That clip is ${sizeMb.toFixed(1)} MB. It will play, but supporters on mobile data pay for every megabyte — a shorter one reaches more of them.`
-          );
-        }
-      }
-    } finally {
-      setBusy(null);
-      if (photoInput.current) photoInput.current.value = "";
-      if (videoInput.current) videoInput.current.value = "";
+    fresh.add(result.url);
+    setLink("");
+    onVideo(result.url);
+    if (mb > HEAVY_VIDEO_MB) {
+      setNote(
+        `That clip is ${sizeLabel(file.size)}. It will play, but supporters on mobile data pay for every megabyte — a shorter one reaches more of them.`
+      );
     }
   }
 
-  /** Drop it from the post, and from storage too when it was uploaded
-      just now and nothing has been saved against it. */
-  async function drop(url: string, clear: (v: string) => void) {
-    clear("");
-    if (!url || !freshlyUploaded.has(url)) return;
-    freshlyUploaded.delete(url);
+  /** Drop it from the post, and from storage when it was uploaded just
+      now and nothing has been saved against it yet. */
+  async function drop(url: string) {
+    if (!url || !fresh.has(url)) return;
+    fresh.delete(url);
     const marker = `/${BUCKET}/`;
     const at = url.indexOf(marker);
     if (at < 0) return;
     try {
-      const supabase = createBrowserSupabaseClient();
-      await supabase.storage
-        .from(BUCKET)
+      await createBrowserSupabaseClient()
+        .storage.from(BUCKET)
         .remove([decodeURIComponent(url.slice(at + marker.length))]);
     } catch {
-      /* The post is already correct; a leftover file is not worth an
+      /* The post is already right; a leftover file is not worth an
          error message in front of the creator. */
     }
   }
 
+  function removePhoto(url: string) {
+    onPhotos(photos.filter((p) => p !== url));
+    void drop(url);
+  }
+
+  function movePhoto(from: number, to: number) {
+    if (to < 0 || to >= photos.length) return;
+    const next = [...photos];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+    onPhotos(next);
+  }
+
   const uploadedVideo = video && !youtubeEmbedUrl(video) ? video : "";
+  const busy = photoJob !== null || videoJob !== null;
 
   return (
     <div className="mt-4 rounded-xl border border-foreground/10 bg-background p-4">
-      <p className="text-sm font-semibold">Photo &amp; video · ছবি ও ভিডিও</p>
+      <p className="text-sm font-semibold">Photos &amp; video · ছবি ও ভিডিও</p>
       <p className="mt-1 text-xs leading-relaxed text-muted">
-        Straight from your phone — no links to paste. A post with a face in
-        it is read far more often than one without.
+        Straight from your phone — no links to paste. Photos are shrunk before
+        they are sent, so they upload faster and still look sharp.
       </p>
 
-      {/* ---------- photo ---------- */}
+      {/* ---------------- photos ---------------- */}
       <div className="mt-4">
-        <p className="text-sm font-medium">Photo</p>
-        {image ? (
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={image}
-              alt="Your post photo"
-              className="h-24 w-32 rounded-xl border border-foreground/10 object-cover"
-            />
-            <button
-              type="button"
-              onClick={() => drop(image, onImage)}
-              className="press min-h-[44px] rounded-full border border-foreground/20 px-4 text-sm font-bold hover:border-accent hover:text-accent"
-            >
-              Remove photo
-            </button>
-          </div>
+        <p className="text-sm font-medium">
+          Photos{" "}
+          <span className="font-normal text-muted">
+            · {photos.length} of {MAX_PHOTOS}
+          </span>
+        </p>
+
+        {photos.length > 0 ? (
+          <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {photos.map((url, i) => (
+              <li
+                key={url}
+                className="overflow-hidden rounded-xl border border-foreground/10 bg-card"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={url}
+                  alt={`Photo ${i + 1}`}
+                  className="h-24 w-full bg-track object-cover"
+                />
+                <div className="flex items-center justify-between gap-1 px-1.5 py-1">
+                  <span className="flex gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => movePhoto(i, i - 1)}
+                      disabled={i === 0}
+                      aria-label={`Move photo ${i + 1} earlier`}
+                      className="press min-h-[32px] min-w-[32px] rounded-lg text-xs font-bold disabled:opacity-30"
+                    >
+                      ←
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => movePhoto(i, i + 1)}
+                      disabled={i === photos.length - 1}
+                      aria-label={`Move photo ${i + 1} later`}
+                      className="press min-h-[32px] min-w-[32px] rounded-lg text-xs font-bold disabled:opacity-30"
+                    >
+                      →
+                    </button>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removePhoto(url)}
+                    className="press min-h-[32px] rounded-lg px-2 text-xs font-bold text-accent"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
         ) : null}
+
+        {photoJob ? <Bar pct={photoJob.pct} label={photoJob.label} /> : null}
+
         <input
           ref={photoInput}
           id="post-photo-file"
           type="file"
           accept="image/*"
+          multiple
           className="sr-only"
-          onChange={(e) => upload(e.target.files?.[0], "photo")}
+          onChange={(e) => addPhotos(e.target.files)}
         />
         <label
           htmlFor="post-photo-file"
-          className="press mt-2 inline-flex min-h-[44px] cursor-pointer items-center rounded-full border border-foreground/20 px-5 text-sm font-bold hover:border-brand hover:text-brand"
+          aria-disabled={busy || photos.length >= MAX_PHOTOS}
+          className={`press mt-2 inline-flex min-h-[44px] items-center rounded-full border border-foreground/20 px-5 text-sm font-bold ${
+            busy || photos.length >= MAX_PHOTOS
+              ? "pointer-events-none opacity-50"
+              : "cursor-pointer hover:border-brand hover:text-brand"
+          }`}
         >
-          {busy === "photo"
-            ? "Uploading…"
-            : image
-              ? "Choose a different photo"
-              : "Choose a photo"}
+          {photos.length >= MAX_PHOTOS
+            ? "Photo limit reached"
+            : photos.length > 0
+              ? "Add more photos"
+              : "Choose photos"}
         </label>
         <span className="ml-2 text-xs text-muted">
-          JPG or PNG · up to {MAX_PHOTO_MB} MB
+          Pick several at once · up to {MAX_PHOTOS}
         </span>
       </div>
 
-      {/* ---------- video ---------- */}
+      {/* ---------------- video ---------------- */}
       <div className="mt-5 border-t border-foreground/[0.07] pt-4">
         <p className="text-sm font-medium">Video</p>
         {uploadedVideo ? (
@@ -193,30 +314,38 @@ export function PostMediaUpload({
             />
             <button
               type="button"
-              onClick={() => drop(uploadedVideo, onVideo)}
+              onClick={() => {
+                const was = uploadedVideo;
+                onVideo("");
+                void drop(was);
+              }}
               className="press mt-2 min-h-[44px] rounded-full border border-foreground/20 px-4 text-sm font-bold hover:border-accent hover:text-accent"
             >
               Remove video
             </button>
           </div>
         ) : null}
+
+        {videoJob ? <Bar pct={videoJob.pct} label={videoJob.label} /> : null}
+
         <input
           ref={videoInput}
           id="post-video-file"
           type="file"
           accept="video/*"
           className="sr-only"
-          onChange={(e) => upload(e.target.files?.[0], "video")}
+          onChange={(e) => addVideo(e.target.files?.[0])}
         />
         <label
           htmlFor="post-video-file"
-          className="press mt-2 inline-flex min-h-[44px] cursor-pointer items-center rounded-full border border-foreground/20 px-5 text-sm font-bold hover:border-brand hover:text-brand"
+          aria-disabled={busy}
+          className={`press mt-2 inline-flex min-h-[44px] items-center rounded-full border border-foreground/20 px-5 text-sm font-bold ${
+            busy
+              ? "pointer-events-none opacity-50"
+              : "cursor-pointer hover:border-brand hover:text-brand"
+          }`}
         >
-          {busy === "video"
-            ? "Uploading…"
-            : uploadedVideo
-              ? "Choose a different video"
-              : "Choose a video"}
+          {uploadedVideo ? "Choose a different video" : "Choose a video"}
         </label>
         <span className="ml-2 text-xs text-muted">
           MP4 or MOV · up to {MAX_VIDEO_MB} MB
@@ -231,8 +360,6 @@ export function PostMediaUpload({
           onChange={(e) => {
             const v = e.target.value;
             setLink(v);
-            // Only commit a link we can actually embed, so a half-typed
-            // address never becomes the post's video.
             onVideo(youtubeEmbedUrl(v.trim()) ? v.trim() : "");
           }}
           placeholder="https://youtube.com/watch?v=…"
@@ -252,7 +379,9 @@ export function PostMediaUpload({
       ) : null}
       {note ? <p className="mt-3 text-xs text-warn-ink">{note}</p> : null}
 
-      <input type="hidden" name="image_url" value={image} />
+      {photos.map((url) => (
+        <input key={url} type="hidden" name="image_urls" value={url} />
+      ))}
       <input type="hidden" name="video_url" value={video} />
     </div>
   );

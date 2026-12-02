@@ -61,6 +61,7 @@ export function PostCard({
     <article className="overflow-hidden rounded-2xl bg-card shadow-soft">
       <PostMedia
         imageUrl={post.image_url}
+        imageUrls={post.image_urls}
         videoUrl={post.video_url}
         alt={post.title}
       />
