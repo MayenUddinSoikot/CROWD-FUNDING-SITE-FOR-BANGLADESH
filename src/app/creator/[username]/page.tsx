@@ -10,6 +10,8 @@ import { CampaignCard } from "@/components/CampaignCard";
 import { CreatorSupportBox } from "@/components/CreatorSupportBox";
 import { CreatorTabs } from "@/components/CreatorTabs";
 import { PostCard } from "@/components/PostCard";
+import { getEngagementMap } from "@/lib/engagement";
+import type { Engagement } from "@/lib/engagement";
 import { EmptyState, ButtonLink } from "@/components/ui";
 import { SafeImage } from "@/components/SafeImage";
 import {
@@ -201,6 +203,12 @@ export default async function CreatorProfilePage({
 
   const [featured, ...rest] = posts;
 
+  /* One query for every post on the page, rather than one each. Locked
+     posts have no public counts, so they are left out. */
+  const counts = await getEngagementMap(
+    posts.filter((p) => !p.locked).map((p) => p.id)
+  );
+
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-5 pb-20 sm:px-6">
       {/* ===== Cover ===== */}
@@ -331,6 +339,7 @@ export default async function CreatorProfilePage({
                   campaigns={campaigns}
                   joinHref={joinHref}
                   postBase={`/creator/${creator.username}/posts`}
+                  counts={counts}
                   target={target}
                 />
               ),
@@ -351,6 +360,7 @@ export default async function CreatorProfilePage({
                           post={p}
                           joinHref={joinHref}
                           postHref={`/creator/${creator.username}/posts/${p.id}`}
+                          engagement={counts.get(p.id)}
                           compact
                         />
                       ))}
@@ -429,6 +439,7 @@ function HomePanel({
   campaigns,
   joinHref,
   postBase,
+  counts,
   target,
 }: {
   name: string;
@@ -439,6 +450,7 @@ function HomePanel({
   joinHref: string;
   /** Where this creator's posts live, e.g. /creator/rahim/posts */
   postBase: string;
+  counts: Map<string, Engagement>;
   target: Campaign | null;
 }) {
   const nothingYet =
@@ -475,6 +487,7 @@ function HomePanel({
               post={featured}
               joinHref={joinHref}
               postHref={`${postBase}/${featured.id}`}
+              engagement={counts.get(featured.id)}
               featured
             />
             {target ? (
@@ -514,6 +527,7 @@ function HomePanel({
                   post={p}
                   joinHref={joinHref}
                   postHref={`${postBase}/${p.id}`}
+                  engagement={counts.get(p.id)}
                 />
               </div>
             ))}

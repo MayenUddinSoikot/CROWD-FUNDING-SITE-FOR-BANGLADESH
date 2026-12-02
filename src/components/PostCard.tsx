@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PostMedia, formatClock } from "@/components/PostMedia";
 import { SafeImage } from "@/components/SafeImage";
 import type { PostTeaser } from "@/lib/memberships";
+import type { Engagement } from "@/lib/engagement";
 
 /* A creator's post.
 
@@ -31,12 +32,36 @@ function LockChip() {
   );
 }
 
-function Meta({ post }: { post: PostTeaser }) {
+function Meta({
+  post,
+  engagement,
+}: {
+  post: PostTeaser;
+  engagement?: Engagement;
+}) {
   const clock = formatClock(post.video_seconds);
   const shots = post.image_urls?.length ?? (post.image_url ? 1 : 0);
   return (
     <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted">
       <span>{when(post.created_at)}</span>
+      {/* Only shown once somebody has actually done it. A row of zeroes
+          under every post says "nobody comes here". */}
+      {engagement && engagement.likes > 0 ? (
+        <>
+          <span aria-hidden="true">·</span>
+          <span className="tabular-nums">
+            <span aria-hidden="true">♡</span> {engagement.likes}
+          </span>
+        </>
+      ) : null}
+      {engagement && engagement.comments > 0 ? (
+        <>
+          <span aria-hidden="true">·</span>
+          <span className="tabular-nums">
+            <span aria-hidden="true">💬</span> {engagement.comments}
+          </span>
+        </>
+      ) : null}
       {clock ? (
         <>
           <span aria-hidden="true">·</span>
@@ -86,6 +111,7 @@ export function PostCard({
   post,
   joinHref,
   postHref,
+  engagement,
   featured = false,
   compact = false,
 }: {
@@ -94,6 +120,8 @@ export function PostCard({
   /** The post's own page. Titles link to it so a post can be opened,
       shared and linked to on its own. */
   postHref?: string;
+  /** Likes and comments so far. Left out on a locked post. */
+  engagement?: Engagement;
   featured?: boolean;
   compact?: boolean;
 }) {
@@ -133,7 +161,7 @@ export function PostCard({
           <Title href={postHref} className="text-base font-bold leading-snug">
             {post.title}
           </Title>
-          <Meta post={post} />
+          <Meta post={post} engagement={engagement} />
           {post.locked ? (
             <Link
               href={joinHref}
@@ -172,7 +200,7 @@ export function PostCard({
           >
             {post.title}
           </Title>
-          <Meta post={post} />
+          <Meta post={post} engagement={engagement} />
           <Link
             href={joinHref}
             className="press mt-4 inline-flex min-h-[44px] items-center rounded-full bg-brand px-5 text-sm font-bold text-white no-underline hover:bg-brand-dark"
@@ -203,7 +231,7 @@ export function PostCard({
         >
           {post.title}
         </Title>
-        <Meta post={post} />
+        <Meta post={post} engagement={engagement} />
         {post.body ? (
           <p
             className={`mt-3 whitespace-pre-line leading-relaxed text-body ${

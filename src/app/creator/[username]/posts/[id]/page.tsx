@@ -7,6 +7,10 @@ import { PostVideo } from "@/components/PostVideo";
 import { SafeImage } from "@/components/SafeImage";
 import { formatClock } from "@/components/PostMedia";
 import { ButtonLink } from "@/components/ui";
+import { LikeButton } from "@/components/LikeButton";
+import { Comments } from "@/components/Comments";
+import { getEngagement, getComments } from "@/lib/engagement";
+import { likedPosts } from "./actions";
 
 /* One post, in full.
 
@@ -60,6 +64,17 @@ export default async function PostPage({ params }: Params) {
         ? [post.image_url]
         : [];
   const clock = formatClock(post.video_seconds);
+  const here = `/creator/${creator.username}/posts/${post.id}`;
+
+  /* A locked post has no public comments by design — the view leaves
+     them out — so there is nothing to fetch for one. */
+  const [engagement, comments, liked] = post.locked
+    ? [{ likes: 0, comments: 0, comments_closed: true }, [], []]
+    : await Promise.all([
+        getEngagement(post.id),
+        getComments(post.id),
+        likedPosts([post.id]),
+      ]);
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 pb-20 sm:px-6">
@@ -167,7 +182,32 @@ export default async function PostPage({ params }: Params) {
             ) : null}
           </>
         )}
+        {!post.locked ? (
+          <div className="mt-8 flex flex-wrap items-center gap-4 border-t border-foreground/10 pt-5">
+            <LikeButton
+              postId={post.id}
+              likes={engagement.likes}
+              liked={liked.includes(post.id)}
+              path={here}
+              size="lg"
+            />
+            <span className="text-sm text-muted">
+              {engagement.comments === 0
+                ? "No comments yet"
+                : `${engagement.comments} comment${engagement.comments === 1 ? "" : "s"}`}
+            </span>
+          </div>
+        ) : null}
       </article>
+
+      {!post.locked ? (
+        <Comments
+          postId={post.id}
+          comments={comments}
+          closed={engagement.comments_closed}
+          path={here}
+        />
+      ) : null}
 
       <div className="mt-12 border-t border-foreground/10 pt-6">
         <ButtonLink href={`/creator/${creator.username}`} variant="secondary">
