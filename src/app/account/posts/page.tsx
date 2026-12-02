@@ -3,27 +3,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { Card, EmptyState, ButtonLink } from "@/components/ui";
+import { EmptyState, ButtonLink, Card } from "@/components/ui";
 import { PostForm } from "../supporters/Forms";
-import { removePost } from "../supporters/actions";
+import { PostRow } from "./PostRow";
+import type { EditablePost } from "./PostRow";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Posts — Shohay সহায়" };
-
-type Post = {
-  id: string;
-  title: string;
-  members_only: boolean;
-  created_at: string;
-};
-
-function when(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 export default async function PostsPage() {
   if (!isSupabaseConfigured()) redirect("/");
@@ -37,13 +23,13 @@ export default async function PostsPage() {
   const [{ data }, { data: profile }] = await Promise.all([
     supabase
       .from("creator_posts")
-      .select("id, title, members_only, created_at")
+      .select("id, title, body, image_url, video_url, members_only, created_at")
       .eq("creator_id", user.id)
       .order("created_at", { ascending: false }),
     supabase.from("profiles").select("username").eq("id", user.id).maybeSingle(),
   ]);
 
-  const posts = (data ?? []) as Post[];
+  const posts = (data ?? []) as EditablePost[];
   const username = (profile?.username as string | null) ?? null;
 
   return (
@@ -67,7 +53,7 @@ export default async function PostsPage() {
       <Card className="mt-6 p-5">
         <p className="font-bold">Write a post</p>
         <div className="mt-3">
-          <PostForm />
+          <PostForm userId={user.id} />
         </div>
       </Card>
 
@@ -93,24 +79,7 @@ export default async function PostsPage() {
         <ul className="mt-4 space-y-2">
           {posts.map((p) => (
             <li key={p.id}>
-              <Card className="flex items-center justify-between gap-3 p-4">
-                <span className="min-w-0">
-                  <span className="block truncate font-semibold">{p.title}</span>
-                  <span className="text-xs text-muted">
-                    {when(p.created_at)} ·{" "}
-                    {p.members_only ? "Supporters only" : "Public"}
-                  </span>
-                </span>
-                <form action={removePost} className="shrink-0">
-                  <input type="hidden" name="id" value={p.id} />
-                  <button
-                    type="submit"
-                    className="press rounded-full border border-foreground/15 px-3 py-2 text-xs font-bold hover:border-accent hover:text-accent"
-                  >
-                    Delete
-                  </button>
-                </form>
-              </Card>
+              <PostRow post={p} userId={user.id} />
             </li>
           ))}
         </ul>

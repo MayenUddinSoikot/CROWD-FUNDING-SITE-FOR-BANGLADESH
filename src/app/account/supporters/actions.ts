@@ -3,7 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-export type FormState = { error?: string; done?: string } | undefined;
+/* `saved` changes on every successful save. A form cannot tell two
+   identical success messages apart, so it uses this to know when to
+   clear itself. */
+export type FormState =
+  | { error?: string; done?: string; saved?: string }
+  | undefined;
 
 async function me() {
   const supabase = await createServerSupabaseClient();
@@ -81,26 +86,91 @@ export async function addPost(
 
   if (title.length < 2) return { error: "Give the post a title." };
 
-  const { error } = await supabase.from("creator_posts").insert({
-    creator_id: user.id,
-    title,
-    body: body || null,
-    image_url: imageUrl || null,
-    video_url: videoUrl || null,
-    members_only: membersOnly,
-  });
+  const { data: created, error } = await supabase
+    .from("creator_posts")
+    .insert({
+      creator_id: user.id,
+      title,
+      body: body || null,
+      image_url: imageUrl || null,
+      video_url: videoUrl || null,
+      members_only: membersOnly,
+    })
+    .select("id")
+    .single();
 
   if (error) {
     console.error("Failed to add post:", error.message);
     return { error: "Could not save that post. Please try again." };
   }
 
-  revalidatePath("/account/supporters");
+  await refreshPostViews(supabase, user.id);
   return {
+    saved: (created?.id as string | undefined) ?? String(Date.now()),
     done: membersOnly
       ? "Posted for your supporters only."
       : "Posted on your creator page.",
   };
+}
+
+
+/** A post appears on the dashboard, on the posts screen and on the
+    public page. Refresh all three, or a creator edits something and
+    their own page still shows the old version. */
+async function refreshPostViews(
+  supabase: Awaited<ReturnType<typeof me>>["supabase"],
+  userId: string
+) {
+  revalidatePath("/account/supporters");
+  revalidatePath("/account/posts");
+  revalidatePath("/account");
+  const { data } = await supabase
+    .from("profiles")
+    .select("username")
+    .eq("id", userId)
+    .maybeSingle();
+  const username = (data?.username as string | null) ?? null;
+  if (username) revalidatePath(`/creator/${username}`);
+}
+
+export async function updatePost(
+  _prev: FormState,
+  formData: FormData
+): Promise<FormState> {
+  const { supabase, user } = await me();
+  if (!user) return { error: "Please log in again." };
+
+  const id = String(formData.get("id") ?? "").trim();
+  const title = String(formData.get("title") ?? "").trim();
+  const body = String(formData.get("body") ?? "").trim().slice(0, 5000);
+  const imageUrl = String(formData.get("image_url") ?? "").trim();
+  const videoUrl = String(formData.get("video_url") ?? "").trim();
+  const membersOnly = formData.get("members_only") === "on";
+
+  if (!id) return { error: "Could not tell which post that was." };
+  if (title.length < 2) return { error: "Give the post a headline." };
+
+  // creator_id in the filter as well as the row policy: a post can only
+  // ever be edited by the person who wrote it.
+  const { error } = await supabase
+    .from("creator_posts")
+    .update({
+      title,
+      body: body || null,
+      image_url: imageUrl || null,
+      video_url: videoUrl || null,
+      members_only: membersOnly,
+    })
+    .eq("id", id)
+    .eq("creator_id", user.id);
+
+  if (error) {
+    console.error("Failed to update post:", error.message);
+    return { error: "Could not save that change. Please try again." };
+  }
+
+  await refreshPostViews(supabase, user.id);
+  return { done: "Saved." };
 }
 
 export async function removePost(formData: FormData): Promise<void> {
@@ -115,5 +185,5 @@ export async function removePost(formData: FormData): Promise<void> {
     .eq("id", id)
     .eq("creator_id", user.id);
 
-  revalidatePath("/account/supporters");
+  await refreshPostViews(supabase, user.id);
 }

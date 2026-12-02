@@ -1,8 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { addTier, addPost } from "./actions";
+import { addTier, addPost, updatePost } from "./actions";
 import { Button, inputClass } from "@/components/ui";
+import { PostMediaUpload } from "@/components/PostMediaUpload";
 
 /* Both forms keep every field controlled: React clears uncontrolled
    inputs once an action finishes, including when it finishes with an
@@ -105,7 +106,7 @@ export function TierForm() {
   );
 }
 
-export function PostForm() {
+export function PostForm({ userId }: { userId: string }) {
   const [state, action, pending] = useActionState(addPost, undefined);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -113,10 +114,24 @@ export function PostForm() {
   const [videoUrl, setVideoUrl] = useState("");
   const [membersOnly, setMembersOnly] = useState(false);
 
+  /* A saved post leaves an empty sheet behind, ready for the next one.
+     Adjusting state during render is React's documented way to reset
+     when something changes; an effect would run a frame too late and
+     the rule here forbids it anyway. The token differs per save, so
+     posting twice in a row clears twice. */
+  const [lastSaved, setLastSaved] = useState<string | undefined>(undefined);
+  if (state?.saved && state.saved !== lastSaved) {
+    setLastSaved(state.saved);
+    setTitle("");
+    setBody("");
+    setImageUrl("");
+    setVideoUrl("");
+  }
+
   return (
     <form action={action}>
       <label className="block text-sm font-semibold" htmlFor="post-title">
-        Title
+        Headline
       </label>
       <input
         id="post-title"
@@ -140,36 +155,13 @@ export function PostForm() {
         className={inputClass}
       />
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <div>
-          <label className="block text-sm font-semibold" htmlFor="post-image">
-            Photo link (optional)
-          </label>
-          <input
-            id="post-image"
-            name="image_url"
-            type="url"
-            value={imageUrl}
-            onChange={(e) => setImageUrl(e.target.value)}
-            placeholder="https://…"
-            className={inputClass}
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-semibold" htmlFor="post-video">
-            Video or YouTube link (optional)
-          </label>
-          <input
-            id="post-video"
-            name="video_url"
-            type="url"
-            value={videoUrl}
-            onChange={(e) => setVideoUrl(e.target.value)}
-            placeholder="https://youtube.com/watch?v=…"
-            className={inputClass}
-          />
-        </div>
-      </div>
+      <PostMediaUpload
+        userId={userId}
+        image={imageUrl}
+        video={videoUrl}
+        onImage={setImageUrl}
+        onVideo={setVideoUrl}
+      />
 
       <label className="mt-4 flex items-start gap-2 text-sm">
         <input
@@ -193,6 +185,106 @@ export function PostForm() {
       <Button type="submit" disabled={pending} className="mt-4">
         {pending ? "Posting…" : "Post"}
       </Button>
+    </form>
+  );
+}
+
+/* Editing a post that is already up.
+
+   Until now the only way to fix a typo in a headline was to delete the
+   post and write it again, which loses its date and its place on the
+   page. */
+export function PostEditForm({
+  userId,
+  post,
+  onDone,
+}: {
+  userId: string;
+  post: {
+    id: string;
+    title: string;
+    body: string | null;
+    image_url: string | null;
+    video_url: string | null;
+    members_only: boolean;
+  };
+  onDone: () => void;
+}) {
+  const [state, action, pending] = useActionState(updatePost, undefined);
+  const [title, setTitle] = useState(post.title);
+  const [body, setBody] = useState(post.body ?? "");
+  const [imageUrl, setImageUrl] = useState(post.image_url ?? "");
+  const [videoUrl, setVideoUrl] = useState(post.video_url ?? "");
+  const [membersOnly, setMembersOnly] = useState(post.members_only);
+
+
+  return (
+    <form action={action} className="mt-4 border-t border-foreground/10 pt-4">
+      <input type="hidden" name="id" value={post.id} />
+
+      <label className="block text-sm font-semibold" htmlFor={`t-${post.id}`}>
+        Headline
+      </label>
+      <input
+        id={`t-${post.id}`}
+        name="title"
+        required
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        className={inputClass}
+      />
+
+      <label className="mt-3 block text-sm font-semibold" htmlFor={`b-${post.id}`}>
+        What do you want to say?
+      </label>
+      <textarea
+        id={`b-${post.id}`}
+        name="body"
+        rows={5}
+        maxLength={5000}
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        className={inputClass}
+      />
+
+      <PostMediaUpload
+        userId={userId}
+        image={imageUrl}
+        video={videoUrl}
+        onImage={setImageUrl}
+        onVideo={setVideoUrl}
+      />
+
+      <label className="mt-4 flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          name="members_only"
+          checked={membersOnly}
+          onChange={(e) => setMembersOnly(e.target.checked)}
+          className="mt-0.5 h-4 w-4"
+        />
+        <span>
+          Supporters only
+          <span className="block text-xs text-muted">
+            Only people paying you monthly can read it.
+          </span>
+        </span>
+      </label>
+
+      <Notice state={state} />
+
+      <div className="mt-4 flex flex-wrap gap-3">
+        <Button type="submit" disabled={pending}>
+          {pending ? "Saving…" : "Save changes"}
+        </Button>
+        <button
+          type="button"
+          onClick={onDone}
+          className="press min-h-[44px] rounded-full border border-foreground/20 px-5 text-sm font-bold hover:border-foreground/40"
+        >
+          {state?.done ? "Close" : "Cancel"}
+        </button>
+      </div>
     </form>
   );
 }
