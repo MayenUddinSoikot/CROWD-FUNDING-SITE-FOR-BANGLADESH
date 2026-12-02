@@ -1,54 +1,145 @@
 import Link from "next/link";
-import { PostMedia } from "@/components/PostMedia";
+import { PostMedia, formatClock } from "@/components/PostMedia";
+import { SafeImage } from "@/components/SafeImage";
 import type { PostTeaser } from "@/lib/memberships";
 
 /* A creator's post.
 
    A locked post shows its title and date and nothing else — the body,
-   photo and video never leave the database. That is the point: a
-   visitor should be able to see that there is something here worth
-   joining for, without being handed it. */
+   the photos and the video never leave the database. That is the point:
+   a visitor should see that there is something here worth joining for
+   without being handed it. Other sites blur the real picture; not
+   sending it at all is a stronger promise and looks the same.
+
+   The compact variant is the list on the Posts tab: a small mosaic
+   beside the title, so twenty posts fit on a phone screen instead of
+   three. */
 
 function when(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB", {
     day: "numeric",
-    month: "short",
+    month: "long",
     year: "numeric",
   });
+}
+
+function LockChip() {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-tint px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-brand-dark">
+      <span aria-hidden="true">🔒</span> Supporters only
+    </span>
+  );
+}
+
+function Meta({ post }: { post: PostTeaser }) {
+  const clock = formatClock(post.video_seconds);
+  const shots = post.image_urls?.length ?? (post.image_url ? 1 : 0);
+  return (
+    <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted">
+      <span>{when(post.created_at)}</span>
+      {clock ? (
+        <>
+          <span aria-hidden="true">·</span>
+          <span className="tabular-nums">▶ {clock}</span>
+        </>
+      ) : null}
+      {shots > 1 ? (
+        <>
+          <span aria-hidden="true">·</span>
+          <span>{shots} photos</span>
+        </>
+      ) : null}
+    </p>
+  );
+}
+
+/** The first photo, for a small thumbnail — nothing for a locked post. */
+function leadPhoto(post: PostTeaser): string | null {
+  if (post.locked) return null;
+  return post.image_urls?.[0] ?? post.image_url ?? null;
 }
 
 export function PostCard({
   post,
   joinHref,
   featured = false,
+  compact = false,
 }: {
   post: PostTeaser;
   joinHref: string;
   featured?: boolean;
+  compact?: boolean;
 }) {
+  /* ---------- compact row, for the Posts tab ---------- */
+  if (compact) {
+    const lead = leadPhoto(post);
+    return (
+      <article className="flex items-start gap-4 border-b border-foreground/[0.08] py-4 last:border-0">
+        <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-xl bg-track sm:h-20 sm:w-28">
+          {lead ? (
+            <SafeImage
+              src={lead}
+              alt=""
+              sizes="112px"
+              className="h-full w-full object-cover"
+              fallback={null}
+            />
+          ) : (
+            <span className="flex h-full w-full items-center justify-center bg-brand-tint text-lg">
+              <span aria-hidden="true">{post.locked ? "🔒" : "✎"}</span>
+            </span>
+          )}
+          {post.video_url && !post.locked ? (
+            <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold text-white">
+              ▶ {formatClock(post.video_seconds) ?? "Video"}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <h3 className="text-base font-bold leading-snug">{post.title}</h3>
+          <Meta post={post} />
+          {post.locked ? (
+            <Link
+              href={joinHref}
+              className="mt-2 inline-block text-xs font-bold text-brand no-underline hover:underline"
+            >
+              🔒 Unlock this post
+            </Link>
+          ) : null}
+        </div>
+      </article>
+    );
+  }
+
+  /* ---------- locked card ---------- */
   if (post.locked) {
     return (
       <article className="overflow-hidden rounded-2xl bg-card shadow-soft">
-        <div className="relative flex aspect-[16/10] items-center justify-center bg-gradient-to-br from-brand-dark via-brand to-brand-light">
-          <div className="text-center">
-            <span className="text-4xl" aria-hidden="true">
-              🔒
-            </span>
-            <p className="mt-2 text-xs font-bold uppercase tracking-wider text-white/90">
-              Supporters only
-            </p>
-          </div>
+        <div className="relative flex aspect-[16/10] items-center justify-center bg-brand-tint">
+          {/* Soft shapes rather than a flat panel, so a locked card reads
+              as a thing with something behind it. */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 opacity-70 [background:radial-gradient(60%_60%_at_25%_25%,var(--brand-light,#5ab98a)_0%,transparent_60%),radial-gradient(50%_50%_at_80%_70%,var(--brand,#1f9d6b)_0%,transparent_60%)]"
+          />
+          <span className="relative text-4xl" aria-hidden="true">
+            🔒
+          </span>
         </div>
         <div className="p-5">
-          <p className="text-xs text-muted">{when(post.created_at)}</p>
-          <p
-            className={`mt-1 font-bold ${featured ? "text-xl" : "text-base"}`}
+          <LockChip />
+          <h3
+            className={`mt-2 font-extrabold leading-tight ${
+              featured ? "text-2xl" : "text-lg"
+            }`}
           >
             {post.title}
-          </p>
+          </h3>
+          <Meta post={post} />
           <Link
             href={joinHref}
-            className="press mt-3 inline-flex min-h-[40px] items-center rounded-full bg-brand px-4 text-sm font-bold text-white no-underline hover:bg-brand-dark"
+            className="press mt-4 inline-flex min-h-[44px] items-center rounded-full bg-brand px-5 text-sm font-bold text-white no-underline hover:bg-brand-dark"
           >
             Unlock this post
           </Link>
@@ -57,23 +148,29 @@ export function PostCard({
     );
   }
 
+  /* ---------- open card ---------- */
   return (
     <article className="overflow-hidden rounded-2xl bg-card shadow-soft">
       <PostMedia
         imageUrl={post.image_url}
         imageUrls={post.image_urls}
         videoUrl={post.video_url}
+        videoSeconds={post.video_seconds}
         alt={post.title}
       />
       <div className="p-5">
-        <p className="text-xs text-muted">{when(post.created_at)}</p>
-        <p className={`mt-1 font-bold ${featured ? "text-xl" : "text-base"}`}>
+        <h3
+          className={`font-extrabold leading-tight tracking-[-0.01em] ${
+            featured ? "text-2xl sm:text-3xl" : "text-lg"
+          }`}
+        >
           {post.title}
-        </p>
+        </h3>
+        <Meta post={post} />
         {post.body ? (
           <p
-            className={`mt-2 whitespace-pre-line leading-relaxed text-body ${
-              featured ? "" : "line-clamp-4"
+            className={`mt-3 whitespace-pre-line leading-relaxed text-body ${
+              featured ? "" : "line-clamp-3"
             }`}
           >
             {post.body}

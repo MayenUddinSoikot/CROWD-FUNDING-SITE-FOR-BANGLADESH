@@ -1,83 +1,125 @@
-import { youtubeEmbedUrl } from "@/lib/types";
 import { SafeImage } from "@/components/SafeImage";
+import { PostVideo } from "@/components/PostVideo";
 
-/* The photos and video attached to a creator's post.
+/* The photos and video on a creator's post.
 
-   Everything the creator attached is shown. An earlier version rendered
-   only the video when a post had both, so a creator could upload a
-   picture and then not find it on their own page.
+   Several photos become a mosaic rather than a row of equal squares:
+   one large, the rest stacked beside it. That is the arrangement every
+   feed worth copying settles on, because it gives the eye somewhere to
+   land instead of splitting attention evenly across identical tiles. */
 
-   Photos fill the frame; uploaded video and YouTube keep their own
-   shape against black, so a vertical phone video doesn't get cropped. */
+export function formatClock(seconds: number | null | undefined): string | null {
+  if (!seconds || seconds <= 0) return null;
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function Mosaic({ photos, alt }: { photos: string[]; alt: string }) {
+  if (photos.length === 1) {
+    return (
+      <SafeImage
+        src={photos[0]}
+        alt={alt}
+        sizes="(min-width: 1024px) 640px, 100vw"
+        className="aspect-[16/10] w-full bg-track object-cover"
+        fallback={null}
+      />
+    );
+  }
+
+  if (photos.length === 2) {
+    return (
+      <div className="grid aspect-[16/10] grid-cols-2 gap-1">
+        {photos.map((src, i) => (
+          <SafeImage
+            key={src}
+            src={src}
+            alt={`${alt} — ${i + 1} of 2`}
+            sizes="50vw"
+            className="h-full w-full bg-track object-cover"
+            fallback={null}
+          />
+        ))}
+      </div>
+    );
+  }
+
+  /* Three or more: one large on the left, two stacked on the right, and
+     a "+n" on the last tile when there are more than three. */
+  const [lead, second, third] = photos;
+  const extra = photos.length - 3;
+  return (
+    <div className="grid aspect-[16/10] grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-1">
+      <SafeImage
+        src={lead}
+        alt={`${alt} — 1 of ${photos.length}`}
+        sizes="(min-width: 1024px) 420px, 66vw"
+        className="h-full w-full bg-track object-cover"
+        fallback={null}
+      />
+      <div className="grid grid-rows-2 gap-1">
+        <SafeImage
+          src={second}
+          alt={`${alt} — 2 of ${photos.length}`}
+          sizes="(min-width: 1024px) 210px, 33vw"
+          className="h-full w-full bg-track object-cover"
+          fallback={null}
+        />
+        <div className="relative">
+          <SafeImage
+            src={third}
+            alt={`${alt} — 3 of ${photos.length}`}
+            sizes="(min-width: 1024px) 210px, 33vw"
+            className="h-full w-full bg-track object-cover"
+            fallback={null}
+          />
+          {extra > 0 ? (
+            <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-lg font-extrabold text-white">
+              +{extra}
+            </span>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function PostMedia({
   imageUrl,
   imageUrls,
   videoUrl,
+  videoSeconds,
   alt,
 }: {
   imageUrl: string | null;
-  /** The gallery. Older posts have none and fall back to imageUrl. */
   imageUrls?: string[] | null;
   videoUrl: string | null;
+  videoSeconds?: number | null;
   alt: string;
 }) {
   const photos =
-    imageUrls && imageUrls.length > 0
-      ? imageUrls
-      : imageUrl
-        ? [imageUrl]
-        : [];
-  const embed = videoUrl ? youtubeEmbedUrl(videoUrl) : null;
+    imageUrls && imageUrls.length > 0 ? imageUrls : imageUrl ? [imageUrl] : [];
   if (!videoUrl && photos.length === 0) return null;
+
+  const clock = formatClock(videoSeconds);
 
   return (
     <>
-      {embed ? (
-        <div className="aspect-video w-full bg-black">
-          <iframe
-            src={embed}
-            title={alt}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-            className="h-full w-full"
-          />
-        </div>
-      ) : videoUrl ? (
-        <video
-          src={videoUrl}
-          controls
-          playsInline
-          preload="metadata"
-          className="max-h-[520px] w-full bg-black object-contain"
+      {videoUrl ? (
+        <PostVideo
+          videoUrl={videoUrl}
+          poster={photos[0] ?? null}
+          clock={clock}
+          alt={alt}
         />
       ) : null}
 
-      {/* One photo fills the card. Several become a grid that stays
-          readable on a phone: two across, the first one full width when
-          the count is odd so the grid never ends on a gap. */}
-      {photos.length === 1 ? (
-        <SafeImage
-          src={photos[0]}
-          alt={alt}
-          className="max-h-[520px] w-full bg-track object-cover"
-          fallback={null}
-        />
-      ) : photos.length > 1 ? (
-        <div className="grid grid-cols-2 gap-0.5">
-          {photos.map((src, i) => (
-            <SafeImage
-              key={src}
-              src={src}
-              alt={`${alt} — photo ${i + 1} of ${photos.length}`}
-              sizes="(min-width: 640px) 320px, 50vw"
-              className={`h-40 w-full bg-track object-cover sm:h-52 ${
-                photos.length % 2 === 1 && i === 0 ? "col-span-2 h-56 sm:h-72" : ""
-              }`}
-              fallback={null}
-            />
-          ))}
-        </div>
+      {/* When a video carries the first photo as its still, the rest of
+          the gallery goes underneath; on a photo-only post all of them
+          do. */}
+      {photos.length > (videoUrl ? 1 : 0) ? (
+        <Mosaic photos={videoUrl ? photos.slice(1) : photos} alt={alt} />
       ) : null}
     </>
   );

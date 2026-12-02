@@ -112,6 +112,7 @@ export function PostForm({ userId }: { userId: string }) {
   const [body, setBody] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
   const [videoUrl, setVideoUrl] = useState("");
+  const [videoSeconds, setVideoSeconds] = useState<number | null>(null);
   const [membersOnly, setMembersOnly] = useState(false);
 
   /* A saved post leaves an empty sheet behind, ready for the next one.
@@ -126,6 +127,7 @@ export function PostForm({ userId }: { userId: string }) {
     setBody("");
     setPhotos([]);
     setVideoUrl("");
+    setVideoSeconds(null);
   }
 
   return (
@@ -159,8 +161,12 @@ export function PostForm({ userId }: { userId: string }) {
         userId={userId}
         photos={photos}
         video={videoUrl}
+        videoSeconds={videoSeconds}
         onPhotos={setPhotos}
-        onVideo={setVideoUrl}
+        onVideo={(url, seconds) => {
+          setVideoUrl(url);
+          setVideoSeconds(seconds);
+        }}
       />
 
       <label className="mt-4 flex items-start gap-2 text-sm">
@@ -207,6 +213,7 @@ export function PostEditForm({
     image_url: string | null;
     image_urls: string[] | null;
     video_url: string | null;
+    video_seconds: number | null;
     members_only: boolean;
   };
   onDone: () => void;
@@ -222,6 +229,9 @@ export function PostEditForm({
         : []
   );
   const [videoUrl, setVideoUrl] = useState(post.video_url ?? "");
+  const [videoSeconds, setVideoSeconds] = useState<number | null>(
+    post.video_seconds ?? null
+  );
   const [membersOnly, setMembersOnly] = useState(post.members_only);
 
 
@@ -258,8 +268,12 @@ export function PostEditForm({
         userId={userId}
         photos={photos}
         video={videoUrl}
+        videoSeconds={videoSeconds}
         onPhotos={setPhotos}
-        onVideo={setVideoUrl}
+        onVideo={(url, seconds) => {
+          setVideoUrl(url);
+          setVideoSeconds(seconds);
+        }}
       />
 
       <label className="mt-4 flex items-start gap-2 text-sm">

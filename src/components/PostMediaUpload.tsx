@@ -20,6 +20,27 @@ const MAX_PHOTO_MB = 25; // before compression; what lands is far smaller
 const MAX_VIDEO_MB = 50;
 const HEAVY_VIDEO_MB = 8;
 
+/** How long the clip runs. The browser knows once it has the metadata,
+    and it is worth knowing: a card that says "2:14" gets watched more
+    than one that makes you guess. */
+function readDuration(file: File): Promise<number | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const probe = document.createElement("video");
+    const done = (value: number | null) => {
+      URL.revokeObjectURL(url);
+      resolve(value);
+    };
+    probe.preload = "metadata";
+    probe.onloadedmetadata = () =>
+      done(Number.isFinite(probe.duration) ? Math.round(probe.duration) : null);
+    probe.onerror = () => done(null);
+    probe.src = url;
+    // Some formats never fire either event; don't hang the upload on it.
+    window.setTimeout(() => done(null), 4000);
+  });
+}
+
 function extensionOf(name: string): string {
   const m = /\.([a-zA-Z0-9]+)$/.exec(name);
   return m ? m[1].toLowerCase() : "bin";
@@ -50,14 +71,16 @@ export function PostMediaUpload({
   userId,
   photos,
   video,
+  videoSeconds,
   onPhotos,
   onVideo,
 }: {
   userId: string;
   photos: string[];
   video: string;
+  videoSeconds: number | null;
   onPhotos: (urls: string[]) => void;
-  onVideo: (url: string) => void;
+  onVideo: (url: string, seconds: number | null) => void;
 }) {
   const [photoJob, setPhotoJob] = useState<{ pct: number; label: string } | null>(null);
   const [videoJob, setVideoJob] = useState<{ pct: number; label: string } | null>(null);
@@ -149,6 +172,7 @@ export function PostMediaUpload({
       return;
     }
 
+    const seconds = await readDuration(file);
     setVideoJob({ pct: 0, label: "Uploading video" });
     const path = `${userId}/post-${crypto.randomUUID()}.${extensionOf(file.name)}`;
     const result = await uploadWithProgress(BUCKET, path, file, (pct) =>
@@ -163,7 +187,7 @@ export function PostMediaUpload({
     }
     fresh.add(result.url);
     setLink("");
-    onVideo(result.url);
+    onVideo(result.url, seconds);
     if (mb > HEAVY_VIDEO_MB) {
       setNote(
         `That clip is ${sizeLabel(file.size)}. It will play, but supporters on mobile data pay for every megabyte — a shorter one reaches more of them.`
@@ -316,7 +340,7 @@ export function PostMediaUpload({
               type="button"
               onClick={() => {
                 const was = uploadedVideo;
-                onVideo("");
+                onVideo("", null);
                 void drop(was);
               }}
               className="press mt-2 min-h-[44px] rounded-full border border-foreground/20 px-4 text-sm font-bold hover:border-accent hover:text-accent"
@@ -360,7 +384,8 @@ export function PostMediaUpload({
           onChange={(e) => {
             const v = e.target.value;
             setLink(v);
-            onVideo(youtubeEmbedUrl(v.trim()) ? v.trim() : "");
+            // A YouTube link has no length we can read from here.
+            onVideo(youtubeEmbedUrl(v.trim()) ? v.trim() : "", null);
           }}
           placeholder="https://youtube.com/watch?v=…"
           className="field-ring mt-1 w-full rounded-xl border border-foreground/15 bg-card px-4 py-3 text-base outline-none"
@@ -383,6 +408,7 @@ export function PostMediaUpload({
         <input key={url} type="hidden" name="image_urls" value={url} />
       ))}
       <input type="hidden" name="video_url" value={video} />
+      <input type="hidden" name="video_seconds" value={videoSeconds ?? ""} />
     </div>
   );
 }

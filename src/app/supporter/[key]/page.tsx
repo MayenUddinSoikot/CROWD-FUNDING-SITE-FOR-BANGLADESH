@@ -132,6 +132,7 @@ export default async function SupporterPage({
                   imageUrl={post.image_url}
                   imageUrls={post.image_urls}
                   videoUrl={post.video_url}
+                  videoSeconds={post.video_seconds}
                   alt={post.title}
                 />
                 <div className="p-5">

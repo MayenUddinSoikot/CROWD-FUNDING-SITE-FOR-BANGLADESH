@@ -12,6 +12,7 @@ export type EditablePost = {
   image_url: string | null;
   image_urls: string[] | null;
   video_url: string | null;
+  video_seconds: number | null;
   members_only: boolean;
   created_at: string;
 };

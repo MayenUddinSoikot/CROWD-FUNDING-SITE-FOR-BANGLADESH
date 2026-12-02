@@ -24,7 +24,7 @@ export default async function PostsPage() {
     supabase
       .from("creator_posts")
       .select(
-        "id, title, body, image_url, image_urls, video_url, members_only, created_at"
+        "id, title, body, image_url, image_urls, video_url, video_seconds, members_only, created_at"
       )
       .eq("creator_id", user.id)
       .order("created_at", { ascending: false }),

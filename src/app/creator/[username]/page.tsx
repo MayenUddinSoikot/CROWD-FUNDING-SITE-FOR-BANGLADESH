@@ -339,9 +339,17 @@ export default async function CreatorProfilePage({
                   label: "Posts",
                   count: posts.length,
                   panel: (
-                    <div className="grid gap-5 sm:grid-cols-2">
+                    /* A list, not a wall of cards: twenty posts fit on
+                       a phone instead of three, which is how anyone
+                       actually looks for an old post. */
+                    <div className="rounded-2xl bg-card px-5 shadow-soft">
                       {posts.map((p) => (
-                        <PostCard key={p.id} post={p} joinHref={joinHref} />
+                        <PostCard
+                          key={p.id}
+                          post={p}
+                          joinHref={joinHref}
+                          compact
+                        />
                       ))}
                     </div>
                   ),
@@ -468,9 +476,17 @@ function HomePanel({
           <h2 className="text-sm font-bold uppercase tracking-wider text-muted">
             Recent posts
           </h2>
-          <div className="mt-4 grid gap-5 sm:grid-cols-3">
+          {/* Swipes on a phone, settles into a grid on a laptop. Cards
+              this size stacked vertically push everything else off the
+              screen. */}
+          <div className="scroll-x -mx-5 mt-4 flex snap-x snap-mandatory gap-4 px-5 pb-2 sm:mx-0 sm:grid sm:snap-none sm:grid-cols-3 sm:gap-5 sm:px-0 sm:pb-0">
             {rest.map((p) => (
-              <PostCard key={p.id} post={p} joinHref={joinHref} />
+              <div
+                key={p.id}
+                className="w-[78vw] shrink-0 snap-start sm:w-auto sm:shrink"
+              >
+                <PostCard post={p} joinHref={joinHref} />
+              </div>
             ))}
           </div>
         </section>

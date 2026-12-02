@@ -33,6 +33,8 @@ export type PostTeaser = {
   /** Every photo on the post. Null on a locked one, like the rest. */
   image_urls: string[] | null;
   video_url: string | null;
+  /** Length of an uploaded clip, for the duration badge. */
+  video_seconds: number | null;
   locked: boolean;
   created_at: string;
 };
@@ -44,6 +46,7 @@ export type CreatorPost = {
   image_url: string | null;
   image_urls: string[] | null;
   video_url: string | null;
+  video_seconds: number | null;
   members_only?: boolean;
   created_at: string;
 };
@@ -93,7 +96,9 @@ export async function getPublicPosts(
   try {
     const { data, error } = await getSupabaseClient()
       .from("public_creator_posts")
-      .select("id, title, body, image_url, image_urls, video_url, created_at")
+      .select(
+        "id, title, body, image_url, image_urls, video_url, video_seconds, created_at"
+      )
       .eq("creator_id", creatorId)
       .order("created_at", { ascending: false })
       .limit(limit);
@@ -116,7 +121,7 @@ export async function getPostTeasers(
     const { data, error } = await getSupabaseClient()
       .from("public_creator_post_teasers")
       .select(
-        "id, title, body, image_url, image_urls, video_url, locked, created_at"
+        "id, title, body, image_url, image_urls, video_url, video_seconds, locked, created_at"
       )
       .eq("creator_id", creatorId)
       .order("created_at", { ascending: false })

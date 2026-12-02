@@ -82,6 +82,11 @@ export async function addPost(
   const body = String(formData.get("body") ?? "").trim().slice(0, 5000);
   const images = photoList(formData);
   const videoUrl = String(formData.get("video_url") ?? "").trim();
+  const rawSeconds = Number(formData.get("video_seconds"));
+  const videoSeconds =
+    Number.isFinite(rawSeconds) && rawSeconds > 0
+      ? Math.min(Math.round(rawSeconds), 60 * 60 * 6)
+      : null;
   const membersOnly = formData.get("members_only") === "on";
 
   if (title.length < 2) return { error: "Give the post a title." };
@@ -95,6 +100,7 @@ export async function addPost(
       image_url: images[0] ?? null,
       image_urls: images.length > 0 ? images : null,
       video_url: videoUrl || null,
+      video_seconds: videoUrl ? videoSeconds : null,
       members_only: membersOnly,
     })
     .select("id")
@@ -157,6 +163,11 @@ export async function updatePost(
   const body = String(formData.get("body") ?? "").trim().slice(0, 5000);
   const images = photoList(formData);
   const videoUrl = String(formData.get("video_url") ?? "").trim();
+  const rawSeconds = Number(formData.get("video_seconds"));
+  const videoSeconds =
+    Number.isFinite(rawSeconds) && rawSeconds > 0
+      ? Math.min(Math.round(rawSeconds), 60 * 60 * 6)
+      : null;
   const membersOnly = formData.get("members_only") === "on";
 
   if (!id) return { error: "Could not tell which post that was." };
@@ -172,6 +183,7 @@ export async function updatePost(
       image_url: images[0] ?? null,
       image_urls: images.length > 0 ? images : null,
       video_url: videoUrl || null,
+      video_seconds: videoUrl ? videoSeconds : null,
       members_only: membersOnly,
     })
     .eq("id", id)
