@@ -181,9 +181,9 @@ export default async function CreatorProfilePage({
 
   const supportActions =
     tiers.length > 0 || target ? (
-      <div className="flex flex-col gap-3 sm:flex-row">
+      <div className="flex flex-wrap gap-3">
         {tiers.length > 0 ? (
-          <ButtonLink href={joinHref} size="lg" className="shadow-brand">
+          <ButtonLink href={joinHref} className="shadow-brand">
             Support monthly
             {lowestTier ? ` · from ${formatTaka(lowestTier)}` : ""}
           </ButtonLink>
@@ -191,7 +191,6 @@ export default async function CreatorProfilePage({
         {target ? (
           <ButtonLink
             href={`/campaigns/${target.slug}/donate`}
-            size="lg"
             variant={tiers.length > 0 ? "secondary" : "primary"}
           >
             Give once
@@ -255,13 +254,13 @@ export default async function CreatorProfilePage({
 
         {socials.length > 0 ? (
           <div className="mt-5">
-            <p className="text-sm font-semibold text-muted">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted">
               Follow us on social media ·{" "}
-              <span className="font-bengali">
+              <span className="font-bengali normal-case">
                 সোশ্যাল মিডিয়ায় আমাদের ফলো করুন
               </span>
             </p>
-            <div className="mt-2.5 flex flex-wrap gap-2.5">
+            <div className="mt-2 flex flex-wrap gap-2">
               {socials.map((s) => (
                 <a
                   key={s.key}
@@ -271,32 +270,34 @@ export default async function CreatorProfilePage({
                   title={`${name} on ${s.label}`}
                   aria-label={`${name} on ${s.label}`}
                   style={socialBackground(s.key)}
-                  className="press flex h-11 w-11 items-center justify-center rounded-full text-white no-underline transition-transform hover:scale-105"
+                  className="press flex h-10 w-10 items-center justify-center rounded-full text-white no-underline transition-transform hover:scale-105"
                 >
-                  <SocialIcon platform={s.key} size={20} />
+                  <SocialIcon platform={s.key} size={18} />
                 </a>
               ))}
             </div>
           </div>
         ) : null}
 
-        <div className="mt-4 flex flex-wrap gap-2 text-sm">
-          {campaigns.length > 0 ? (
-            <span className="rounded-full bg-brand-tint px-3 py-1 font-bold text-brand-dark">
-              {campaigns.length} campaign{campaigns.length === 1 ? "" : "s"}
-            </span>
-          ) : null}
+        {/* Label above, number below. Pill-shaped chips said the same
+            things but read as decoration; a figure somebody can compare
+            is what makes a page look like it is being run. */}
+        <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-4">
+          <Stat
+            label="Supporters"
+            value={supporters.length.toLocaleString("en-US")}
+          />
+          <Stat label="Posts" value={posts.length.toLocaleString("en-US")} />
           {totalRaised > 0 ? (
-            <span className="rounded-full bg-brand-tint px-3 py-1 font-bold text-brand-dark">
-              {formatTaka(totalRaised)} raised
-            </span>
+            <Stat label="Raised" value={formatTaka(totalRaised)} />
           ) : null}
-          {supporters.length > 0 ? (
-            <span className="rounded-full bg-brand-tint px-3 py-1 font-bold text-brand-dark">
-              {supporters.length} supporter{supporters.length === 1 ? "" : "s"}
-            </span>
+          {campaigns.length > 0 ? (
+            <Stat
+              label={campaigns.length === 1 ? "Campaign" : "Campaigns"}
+              value={campaigns.length.toLocaleString("en-US")}
+            />
           ) : null}
-        </div>
+        </dl>
 
         {supportActions ? (
           <div className="mt-6 sm:hidden [&_a]:w-full">{supportActions}</div>
@@ -329,6 +330,7 @@ export default async function CreatorProfilePage({
                   tiers={tiers}
                   campaigns={campaigns}
                   joinHref={joinHref}
+                  postBase={`/creator/${creator.username}/posts`}
                   target={target}
                 />
               ),
@@ -348,6 +350,7 @@ export default async function CreatorProfilePage({
                           key={p.id}
                           post={p}
                           joinHref={joinHref}
+                          postHref={`/creator/${creator.username}/posts/${p.id}`}
                           compact
                         />
                       ))}
@@ -402,6 +405,20 @@ export default async function CreatorProfilePage({
   );
 }
 
+/** One figure in the row under a creator's name. */
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-xs font-semibold uppercase tracking-wider text-muted">
+        {label}
+      </dt>
+      <dd className="mt-0.5 text-xl font-extrabold leading-none sm:text-2xl">
+        {value}
+      </dd>
+    </div>
+  );
+}
+
 /* ---------- Panels ---------- */
 
 function HomePanel({
@@ -411,6 +428,7 @@ function HomePanel({
   tiers,
   campaigns,
   joinHref,
+  postBase,
   target,
 }: {
   name: string;
@@ -419,6 +437,8 @@ function HomePanel({
   tiers: MembershipTier[];
   campaigns: Campaign[];
   joinHref: string;
+  /** Where this creator's posts live, e.g. /creator/rahim/posts */
+  postBase: string;
   target: Campaign | null;
 }) {
   const nothingYet =
@@ -451,7 +471,12 @@ function HomePanel({
               target ? "lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]" : ""
             }`}
           >
-            <PostCard post={featured} joinHref={joinHref} featured />
+            <PostCard
+              post={featured}
+              joinHref={joinHref}
+              postHref={`${postBase}/${featured.id}`}
+              featured
+            />
             {target ? (
               <CreatorSupportBox
                 campaignId={target.id}
@@ -485,7 +510,11 @@ function HomePanel({
                 key={p.id}
                 className="w-[78vw] shrink-0 snap-start sm:w-auto sm:shrink"
               >
-                <PostCard post={p} joinHref={joinHref} />
+                <PostCard
+                  post={p}
+                  joinHref={joinHref}
+                  postHref={`${postBase}/${p.id}`}
+                />
               </div>
             ))}
           </div>

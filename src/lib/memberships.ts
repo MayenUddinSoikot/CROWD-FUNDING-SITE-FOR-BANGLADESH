@@ -109,6 +109,31 @@ export async function getPublicPosts(
   }
 }
 
+/** One post, for its own page. Locked posts come back as teasers here
+    too, so a direct link to a supporters-only post still gives away
+    nothing but its title and date. */
+export async function getPostById(
+  creatorId: string,
+  postId: string
+): Promise<PostTeaser | null> {
+  if (!isSupabaseConfigured()) return null;
+  if (!/^[0-9a-f-]{36}$/i.test(postId)) return null;
+  try {
+    const { data, error } = await getSupabaseClient()
+      .from("public_creator_post_teasers")
+      .select(
+        "id, title, body, image_url, image_urls, video_url, video_seconds, locked, created_at"
+      )
+      .eq("creator_id", creatorId)
+      .eq("id", postId)
+      .maybeSingle();
+    if (error || !data) return null;
+    return data as PostTeaser;
+  } catch {
+    return null;
+  }
+}
+
 /** Every post, with members-only ones returned as locked teasers —
     title and date only. The body, photo and video are stripped in the
     database view, so a locked post leaks nothing to the page. */

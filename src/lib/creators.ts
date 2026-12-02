@@ -1,5 +1,6 @@
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase/anon";
 import type { CreatorCardData } from "@/components/CreatorCard";
+import type { PublicCreator } from "@/lib/types";
 
 /* Everyone with a published creator page.
 
@@ -52,5 +53,44 @@ export async function getCreators(limit = 12): Promise<CreatorCardData[]> {
     return creators.sort((a, b) => (b.supporters ?? 0) - (a.supporters ?? 0));
   } catch {
     return [];
+  }
+}
+
+const CREATOR_FIELDS = "id, username, display_name, bio, avatar_url";
+
+/** One creator by their page address. cover_url and social_links each
+    arrive with a later SQL script, so a database without them still
+    returns the name and the avatar rather than nothing. */
+export async function getCreatorByUsername(
+  username: string
+): Promise<PublicCreator | null> {
+  if (!isSupabaseConfigured()) return null;
+  try {
+    const supabase = getSupabaseClient();
+    const first = await supabase
+      .from("public_creators")
+      .select(`${CREATOR_FIELDS}, cover_url, social_links`)
+      .eq("username", username)
+      .maybeSingle();
+
+    let data = first.data;
+    let error = first.error;
+    if (error) {
+      const retry = await supabase
+        .from("public_creators")
+        .select(CREATOR_FIELDS)
+        .eq("username", username)
+        .maybeSingle();
+      data = retry.data as unknown as typeof data;
+      error = retry.error;
+    }
+    if (error) {
+      console.error("Failed to load creator:", error.message);
+      return null;
+    }
+    return data as PublicCreator | null;
+  } catch (err) {
+    console.error("Supabase connection failed:", err);
+    return null;
   }
 }

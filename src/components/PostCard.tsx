@@ -59,23 +59,56 @@ function leadPhoto(post: PostTeaser): string | null {
   return post.image_urls?.[0] ?? post.image_url ?? null;
 }
 
+/** A post's headline, linked to its own page when there is one.
+    Defined out here rather than inside PostCard: a component created
+    during render is a new component every pass, which remounts the
+    subtree and loses anything inside it. */
+function Title({
+  href,
+  className,
+  children,
+}: {
+  href?: string;
+  className: string;
+  children: React.ReactNode;
+}) {
+  if (!href) return <h3 className={className}>{children}</h3>;
+  return (
+    <h3 className={className}>
+      <Link href={href} className="text-foreground no-underline hover:text-brand">
+        {children}
+      </Link>
+    </h3>
+  );
+}
+
 export function PostCard({
   post,
   joinHref,
+  postHref,
   featured = false,
   compact = false,
 }: {
   post: PostTeaser;
   joinHref: string;
+  /** The post's own page. Titles link to it so a post can be opened,
+      shared and linked to on its own. */
+  postHref?: string;
   featured?: boolean;
   compact?: boolean;
 }) {
+
   /* ---------- compact row, for the Posts tab ---------- */
   if (compact) {
     const lead = leadPhoto(post);
     return (
       <article className="flex items-start gap-4 border-b border-foreground/[0.08] py-4 last:border-0">
-        <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-xl bg-track sm:h-20 sm:w-28">
+        <Link
+          href={postHref ?? joinHref}
+          aria-hidden="true"
+          tabIndex={-1}
+          className="relative block h-16 w-24 shrink-0 overflow-hidden rounded-xl bg-track sm:h-20 sm:w-28"
+        >
           {lead ? (
             <SafeImage
               src={lead}
@@ -94,10 +127,12 @@ export function PostCard({
               ▶ {formatClock(post.video_seconds) ?? "Video"}
             </span>
           ) : null}
-        </div>
+        </Link>
 
         <div className="min-w-0 flex-1">
-          <h3 className="text-base font-bold leading-snug">{post.title}</h3>
+          <Title href={postHref} className="text-base font-bold leading-snug">
+            {post.title}
+          </Title>
           <Meta post={post} />
           {post.locked ? (
             <Link
@@ -129,13 +164,14 @@ export function PostCard({
         </div>
         <div className="p-5">
           <LockChip />
-          <h3
+          <Title
+            href={postHref}
             className={`mt-2 font-extrabold leading-tight ${
               featured ? "text-2xl" : "text-lg"
             }`}
           >
             {post.title}
-          </h3>
+          </Title>
           <Meta post={post} />
           <Link
             href={joinHref}
@@ -159,13 +195,14 @@ export function PostCard({
         alt={post.title}
       />
       <div className="p-5">
-        <h3
+        <Title
+          href={postHref}
           className={`font-extrabold leading-tight tracking-[-0.01em] ${
             featured ? "text-2xl sm:text-3xl" : "text-lg"
           }`}
         >
           {post.title}
-        </h3>
+        </Title>
         <Meta post={post} />
         {post.body ? (
           <p
@@ -175,6 +212,14 @@ export function PostCard({
           >
             {post.body}
           </p>
+        ) : null}
+        {postHref ? (
+          <Link
+            href={postHref}
+            className="mt-3 inline-block text-sm font-bold text-brand no-underline hover:underline"
+          >
+            Read the whole post →
+          </Link>
         ) : null}
       </div>
     </article>
