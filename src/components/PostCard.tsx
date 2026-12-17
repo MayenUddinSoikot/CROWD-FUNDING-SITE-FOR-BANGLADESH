@@ -16,6 +16,33 @@ import type { Engagement } from "@/lib/engagement";
    beside the title, so twenty posts fit on a phone screen instead of
    three. */
 
+/* How much of a post body a card shows before "Read more".
+
+   This is the one number to change if the preview feels too short or
+   too long. It is counted in words, not lines, so a card is the same
+   height whatever the writing looks like.
+
+   On a narrow phone the column is only about six words wide, so the
+   featured card also caps at six lines: whichever limit bites first
+   wins, and the card stays short on a phone without being stubby on a
+   desktop. The whole post is always one tap away. */
+const PREVIEW_WORDS = 60;
+
+function truncateWords(
+  text: string,
+  limit: number,
+): { text: string; cut: boolean } {
+  /* The preview runs as one flowing block, with the writer's paragraph
+     breaks collapsed to spaces. Keeping them looks worse than losing
+     them: a six-line cut that lands on a blank line leaves a "…"
+     hanging on a line of its own. The breaks are all still there on the
+     post's own page, which is where the post is meant to be read. */
+  const flat = text.replace(/\s+/g, " ").trim();
+  const words = flat.split(" ");
+  if (words.length <= limit) return { text: flat, cut: false };
+  return { text: `${words.slice(0, limit).join(" ")}…`, cut: true };
+}
+
 function when(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB", {
     day: "numeric",
@@ -213,6 +240,8 @@ export function PostCard({
   }
 
   /* ---------- open card ---------- */
+  const preview = post.body ? truncateWords(post.body, PREVIEW_WORDS) : null;
+
   return (
     <article className="overflow-hidden rounded-2xl bg-card shadow-soft">
       <PostMedia
@@ -232,13 +261,13 @@ export function PostCard({
           {post.title}
         </Title>
         <Meta post={post} engagement={engagement} />
-        {post.body ? (
+        {preview ? (
           <p
-            className={`mt-3 whitespace-pre-line leading-relaxed text-body ${
-              featured ? "" : "line-clamp-3"
+            className={`mt-3 leading-relaxed text-body ${
+              featured ? "line-clamp-6" : "line-clamp-3"
             }`}
           >
-            {post.body}
+            {preview.text}
           </p>
         ) : null}
         {postHref ? (
@@ -246,7 +275,7 @@ export function PostCard({
             href={postHref}
             className="mt-3 inline-block text-sm font-bold text-brand no-underline hover:underline"
           >
-            Read the whole post →
+            {preview?.cut ? "Read more" : "Read the whole post"} →
           </Link>
         ) : null}
       </div>
