@@ -506,7 +506,7 @@ export default async function CampaignPage({
               <path d="M9 12l2 2 4-4" />
             </svg>
             <p className="text-sm leading-relaxed text-brand-dark">
-              <strong className="font-bold">Verified by Shohay.</strong> We
+              <strong className="font-bold">Verified by Shohay.</strong>{" "}We
               checked this organiser&rsquo;s government ID, supporting
               documents and payout account privately before this page went
               live.
@@ -541,12 +541,12 @@ export default async function CampaignPage({
           ) : null}
 
           {campaign.story ? (
-            <div className="mt-5 whitespace-pre-line leading-relaxed text-body">
+            <div className="mt-5 whitespace-pre-line text-justify hyphens-auto leading-relaxed text-body">
               {campaign.story}
             </div>
           ) : null}
           {campaign.story_bn ? (
-            <div className="font-bengali mt-4 whitespace-pre-line leading-relaxed opacity-80">
+            <div className="font-bengali mt-4 whitespace-pre-line text-justify leading-relaxed opacity-80">
               {campaign.story_bn}
             </div>
           ) : null}
@@ -655,7 +655,7 @@ export default async function CampaignPage({
                       key={update.id}
                       className="rounded-xl border border-foreground/10 bg-card p-4"
                     >
-                      <p className="whitespace-pre-line text-sm leading-relaxed">
+                      <p className="whitespace-pre-line text-justify hyphens-auto text-sm leading-relaxed">
                         {update.body}
                       </p>
                       <SafeImage

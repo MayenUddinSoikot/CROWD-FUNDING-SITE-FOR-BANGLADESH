@@ -316,7 +316,7 @@ export default async function CreatorProfilePage({
             needs to know why their page cannot be supported. */}
         {tiers.length === 0 && !target ? (
           <p className="mt-6 rounded-xl bg-warn-tint px-4 py-3 text-sm leading-relaxed text-warn-ink">
-            <b>Nobody can support this page yet.</b> Add a monthly tier or
+            <b>Nobody can support this page yet.</b>{" "}Add a monthly tier or
             start a campaign, and the buttons appear here.
           </p>
         ) : null}

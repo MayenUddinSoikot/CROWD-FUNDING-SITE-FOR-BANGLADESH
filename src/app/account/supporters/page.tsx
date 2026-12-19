@@ -123,7 +123,7 @@ export default async function SupportersPage() {
       ) : null}
 
       <p className="mt-4 rounded-xl bg-warn-tint px-4 py-3 text-sm leading-relaxed text-warn-ink">
-        <b>Nothing is charged automatically yet.</b> bKash auto-debit needs a
+        <b>Nothing is charged automatically yet.</b>{" "}bKash auto-debit needs a
         merchant agreement, so for now a membership is a monthly pledge with a
         due date, and you collect it yourself. Everything here keeps working
         unchanged once real recurring payments are connected.

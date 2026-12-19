@@ -163,7 +163,7 @@ export function SiteMediaUpload({
               page appearing and the page being abandoned. */}
           {sizeMb !== null && isVideo && sizeMb > 3 ? (
             <p className="border-t border-foreground/10 px-3 py-2 text-xs leading-relaxed text-warn-ink">
-              <b>That is {sizeMb.toFixed(1)} MB.</b> Every visitor on a phone
+              <b>That is {sizeMb.toFixed(1)} MB.</b>{" "}Every visitor on a phone
               downloads it before the banner moves. Aim for under 3 MB — a
               clip of 6–10 seconds at 1280 wide is usually enough, and
               nobody can tell the difference behind the headline.

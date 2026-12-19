@@ -155,7 +155,7 @@ export default async function PostPage({ params }: Params) {
             ) : null}
 
             {post.body ? (
-              <div className="mt-6 whitespace-pre-line text-lg leading-relaxed text-body">
+              <div className="mt-6 whitespace-pre-line text-justify hyphens-auto text-lg leading-relaxed text-body">
                 {post.body}
               </div>
             ) : null}

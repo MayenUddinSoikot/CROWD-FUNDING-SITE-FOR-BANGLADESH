@@ -82,18 +82,18 @@ export default async function MyPage({
         </p>
         <ul className="mt-3 space-y-2.5 text-sm leading-relaxed text-body">
           <li>
-            <b>This page</b> stays open for as long as you want it. No goal,
+            <b>This page</b>{" "}stays open for as long as you want it. No goal,
             no deadline. People follow it, read your posts and can support
             you every month.
           </li>
           <li>
-            <b>A campaign</b> is one appeal with a goal and an end date —
+            <b>A campaign</b>{" "}is one appeal with a goal and an end date —
             medical bills, school fees, flood relief. You can run as many as
             you like from this page, and each is checked by our team before
             it goes live.
           </li>
           <li>
-            <b>A donation</b> is a single gift to one campaign. The giver
+            <b>A donation</b>{" "}is a single gift to one campaign. The giver
             needs no account.
           </li>
         </ul>

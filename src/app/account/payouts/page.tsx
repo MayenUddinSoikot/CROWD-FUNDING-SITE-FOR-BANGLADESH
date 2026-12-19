@@ -11,6 +11,8 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { formatTaka } from "@/lib/format";
 import { Card, EmptyState, ButtonLink } from "@/components/ui";
 import type { DashboardCampaign } from "@/components/CampaignRow";
+import { PayoutAccountCard } from "./PayoutAccountCard";
+import type { PayoutAccount } from "@/lib/payout";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Payouts — Shohay সহায়" };
@@ -29,6 +31,23 @@ export default async function PayoutsPage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+
+  const { data: accountRow } = await supabase
+    .from("payout_accounts")
+    .select("*")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  const account = (accountRow ?? null) as PayoutAccount | null;
+
+  // A short-lived private link, so someone can check what they uploaded
+  // without the file ever being public.
+  let docUrl: string | null = null;
+  if (account) {
+    const { data: signed } = await supabase.storage
+      .from("campaign-docs")
+      .createSignedUrl(account.id_doc_path, 600);
+    docUrl = signed?.signedUrl ?? null;
+  }
 
   const { data } = await supabase.rpc("my_campaign_dashboard");
   const campaigns = (data ?? []) as DashboardCampaign[];
@@ -69,10 +88,14 @@ export default async function PayoutsPage() {
       </p>
 
       <p className="mt-5 rounded-xl bg-warn-tint px-4 py-3 text-sm leading-relaxed text-warn-ink">
-        <b>No money has moved yet.</b> Card and bKash payments are still being
+        <b>No money has moved yet.</b>{" "}Card and bKash payments are still being
         connected, so everything below is recorded but not yet collected. The
         figures and the dates are real; the transfer isn&rsquo;t.
       </p>
+
+      <div className="mt-6">
+        <PayoutAccountCard account={account} docUrl={docUrl} userId={user.id} />
+      </div>
 
       <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Card className="p-5">
@@ -146,14 +169,15 @@ export default async function PayoutsPage() {
           <li>
             {ourShare > 0 ? (
               <>
-                A creator page pays Shohay <b>{CREATOR_FEE_PCT}%</b> of what it
+                A creator page pays Shohay <b>{CREATOR_FEE_PCT}%</b>{" "}of what it
                 raises — {formatTaka(ourShare)} of the figure above. Raising for
                 a person or a cause is <b>0%</b>. Either way the payment
                 gateway&rsquo;s charge of about {BANK_FEE_PCT}% comes off too.
               </>
             ) : (
               <>
-                Shohay takes <b>0%</b> when you raise for a person or a cause.
+                Shohay takes <b>0%</b>{" "}
+                when you raise for a person or a cause.
                 The only deduction is the gateway&rsquo;s charge for moving the
                 money, around {BANK_FEE_PCT}%. A creator page pays{" "}
                 {CREATOR_FEE_PCT}%.
@@ -165,8 +189,10 @@ export default async function PayoutsPage() {
             your total.
           </li>
           <li>
-            Payment goes to the bKash, Nagad or bank account you gave when you
-            created the campaign.
+            Payment goes to the account in <b>Where your money goes</b>{" "}
+            above.
+            Shohay checks it against your ID once and then locks it, so it
+            cannot be switched to someone else&rsquo;s account later.
           </li>
         </ul>
       </Card>

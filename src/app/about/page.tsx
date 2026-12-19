@@ -79,7 +79,7 @@ export default async function AboutPage() {
       <Section id="how" en="How Shohay works" bn="কীভাবে কাজ করে">
         <ol className="list-decimal space-y-3 pl-5">
           <li>
-            <b>Create a campaign.</b> Share the story, add photos or a video,
+            <b>Create a campaign.</b>{" "}Share the story, add photos or a video,
             set a goal, and submit for review.
             <span className="font-bengali mt-1 block opacity-80">
               ক্যাম্পেইন তৈরি করুন — গল্প লিখুন, ছবি বা ভিডিও দিন, লক্ষ্য ঠিক করুন
@@ -87,7 +87,7 @@ export default async function AboutPage() {
             </span>
           </li>
           <li>
-            <b>We verify it.</b> Our team checks the beneficiary&rsquo;s NID and
+            <b>We verify it.</b>{" "}Our team checks the beneficiary&rsquo;s NID and
             documents before it goes live.
             <span className="font-bengali mt-1 block opacity-80">
               আমরা যাচাই করি — প্রকাশের আগে সুবিধাভোগীর এনআইডি ও কাগজপত্র পরীক্ষা
@@ -95,7 +95,7 @@ export default async function AboutPage() {
             </span>
           </li>
           <li>
-            <b>People donate.</b> Supporters give securely with bKash, Nagad, or
+            <b>People donate.</b>{" "}Supporters give securely with bKash, Nagad, or
             card and can leave a message.
             <span className="font-bengali mt-1 block opacity-80">
               মানুষ দান করে — বিকাশ, নগদ বা কার্ডে নিরাপদে দান করা যায় এবং বার্তা
@@ -103,7 +103,7 @@ export default async function AboutPage() {
             </span>
           </li>
           <li>
-            <b>Funds are paid out.</b> Money reaches the beneficiary or the
+            <b>Funds are paid out.</b>{" "}Money reaches the beneficiary or the
             chosen charity directly and transparently.
             <span className="font-bengali mt-1 block opacity-80">
               অর্থ পৌঁছে দেওয়া হয় — টাকা সরাসরি ও স্বচ্ছভাবে সুবিধাভোগী বা
@@ -115,14 +115,14 @@ export default async function AboutPage() {
 
       <Section id="fee" en="What Shohay charges" bn="সহায় কত ফি নেয়">
         <p>
-          <b>Raising for a person or a cause — 0%.</b> Shohay does not take a
+          <b>Raising for a person or a cause — 0%.</b>{" "}Shohay does not take a
           cut of a donation to a fundraiser or an occasion fundraiser. Every
           taka you give goes to the campaign. (Standard payment-gateway charges
           from bKash, Nagad, or the card network still apply, the same as
           anywhere else.)
         </p>
         <p>
-          <b>A creator page — {CREATOR_FEE_PCT}%.</b> A creator page is a
+          <b>A creator page — {CREATOR_FEE_PCT}%.</b>{" "}A creator page is a
           different thing: an ongoing page of your own, monthly supporters,
           posts, and special projects whenever you need one. Shohay keeps{" "}
           {CREATOR_FEE_PCT}% of everything such a page raises — monthly support

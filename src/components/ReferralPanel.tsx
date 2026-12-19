@@ -104,7 +104,7 @@ export function ReferralPanel({
       <p className="mt-2 text-xs leading-relaxed text-muted">
         Put this in your Instagram bio, your YouTube description, or send it in
         a WhatsApp group. Add <code>?via={username}</code> to the end of{" "}
-        <em>any</em> campaign link to get credit for that campaign too.
+        <em>any</em>{" "}campaign link to get credit for that campaign too.
       </p>
 
       {campaigns.length > 0 ? (

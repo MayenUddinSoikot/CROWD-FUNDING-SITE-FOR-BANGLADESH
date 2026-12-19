@@ -153,6 +153,12 @@ export default async function AdminDashboard({
             👥 Creators
           </Link>
           <Link
+            href="/admin/payouts"
+            className="rounded-full border border-foreground/20 px-4 py-2 text-sm font-semibold hover:border-brand hover:text-brand"
+          >
+            🔒 Payout details
+          </Link>
+          <Link
             href="/admin/homepage"
             className="rounded-full border border-foreground/20 px-4 py-2 text-sm font-semibold hover:border-brand hover:text-brand"
           >

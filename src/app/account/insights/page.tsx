@@ -124,7 +124,7 @@ export default async function InsightsPage() {
             <Card className="mt-6 p-5">
               <p className="font-bold">What the numbers are telling you</p>
               <p className="mt-2 text-sm leading-relaxed text-body">
-                <b>{best.title}</b> is getting the most attention
+                <b>{best.title}</b>{" "}is getting the most attention
                 {Number(best.donations) === 0
                   ? " — but nobody has given yet. That usually means the page, not the sharing: check the photo, the first two lines of the story, and whether the goal looks achievable."
                   : ` — ${Number(best.donors)} ${Number(best.donors) === 1 ? "person has" : "people have"} given. Share it in more places; the page is clearly working.`}

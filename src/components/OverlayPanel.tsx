@@ -128,7 +128,7 @@ export function OverlayPanel({
           <li>Name it &ldquo;Shohay alerts&rdquo; and press OK.</li>
           <li>Paste the link above into the URL box.</li>
           <li>
-            Set Width <b>1920</b> and Height <b>1080</b>, then press OK.
+            Set Width <b>1920</b>{" "}and Height <b>1080</b>, then press OK.
           </li>
           <li>
             Drag it over your scene. The background is transparent, so only the

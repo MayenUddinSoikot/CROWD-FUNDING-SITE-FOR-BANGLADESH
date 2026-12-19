@@ -263,7 +263,7 @@ export function PostCard({
         <Meta post={post} engagement={engagement} />
         {preview ? (
           <p
-            className={`mt-3 leading-relaxed text-body ${
+            className={`mt-3 text-justify hyphens-auto leading-relaxed text-body ${
               featured ? "line-clamp-6" : "line-clamp-3"
             }`}
           >
