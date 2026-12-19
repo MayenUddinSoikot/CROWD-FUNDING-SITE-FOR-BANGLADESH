@@ -7,9 +7,14 @@ import { MAX_MESSAGE } from "@/lib/club";
 
    It clears itself by comparing the token the action returns with the
    last one it saw, during render — an effect would run a frame late,
-   and this project's lint rules forbid setting state in one. */
+   and this project's lint rules forbid setting state in one.
 
-type State = { error?: string; saved?: string } | undefined;
+   It clears only the words it actually sent. A send over a slow
+   connection takes long enough to start typing the next message
+   during it, and wiping the box on every save would throw those
+   words away. */
+
+type State = { error?: string; saved?: string; sent?: string } | undefined;
 
 export function ChatBox({
   action,
@@ -27,7 +32,7 @@ export function ChatBox({
 
   if (state?.saved && state.saved !== lastSaved) {
     setLastSaved(state.saved);
-    setBody("");
+    if (state.sent === undefined || body === state.sent) setBody("");
   }
 
   return (

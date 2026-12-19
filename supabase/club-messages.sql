@@ -193,3 +193,82 @@ grant execute on function public.send_club_message(text, text)    to anon, authe
 grant execute on function public.my_club_threads()                to authenticated;
 grant execute on function public.creator_thread(uuid, integer)    to authenticated;
 grant execute on function public.send_creator_message(uuid, text) to authenticated;
+
+-- ---------------------------------------------------------------
+-- Who to tell, after something happened in an anonymous action
+-- ---------------------------------------------------------------
+--
+-- A member writing to their creator, and a buyer unlocking a post,
+-- both run with the anon key, which cannot read auth.users. These two
+-- functions do that lookup — but each demands the caller's own secret
+-- key first, so the only person who can learn a creator's address is
+-- the member or buyer who just acted, about their own action. Nobody
+-- can walk the table.
+
+create or replace function public.club_message_alert(p_key text, p_message uuid)
+returns table (to_email text, creator_name text, member_name text,
+               preview text, notify boolean)
+language plpgsql stable security definer set search_path to 'public', 'auth'
+as $$
+declare
+  m       public.memberships;
+  msg     public.club_messages;
+  pending integer;
+begin
+  m := public.club_membership(p_key);
+  if m.id is null then raise exception 'The club chat is for exclusive members.'; end if;
+
+  select * into msg from public.club_messages cm
+   where cm.id = p_message and cm.membership_id = m.id and not cm.from_creator;
+  if not found then raise exception 'No such message.'; end if;
+
+  -- One email per burst, not per message. If something of theirs is
+  -- already sitting unread, the creator has been told; a second email
+  -- would only teach them to ignore the first.
+  select count(*) into pending
+    from public.club_messages cm
+   where cm.membership_id = m.id and not cm.from_creator
+     and cm.read_at is null and cm.id <> p_message;
+
+  return query
+    select u.email::text,
+           coalesce(p.display_name, p.username)::text,
+           coalesce(m.supporter_name, 'A club member')::text,
+           left(msg.body, 300),
+           pending = 0
+      from auth.users u
+      join public.profiles p on p.id = u.id
+     where u.id = m.creator_id;
+end;
+$$;
+
+create or replace function public.purchase_alert(p_key text)
+returns table (to_email text, creator_name text, creator_username text,
+               buyer_name text, post_title text, amount numeric)
+language plpgsql stable security definer set search_path to 'public', 'auth'
+as $$
+declare
+  un public.post_unlocks;
+begin
+  select * into un from public.post_unlocks pu
+   where pu.access_key = p_key and pu.status = 'paid';
+  if not found then raise exception 'No such purchase.'; end if;
+
+  return query
+    select u.email::text,
+           coalesce(p.display_name, p.username)::text,
+           p.username::text,
+           coalesce(un.buyer_name, 'Someone')::text,
+           cp.title::text,
+           un.amount
+      from public.creator_posts cp
+      join public.profiles p on p.id = cp.creator_id
+      join auth.users u on u.id = cp.creator_id
+     where cp.id = un.post_id;
+end;
+$$;
+
+revoke all on function public.club_message_alert(text, uuid) from public;
+revoke all on function public.purchase_alert(text) from public;
+grant execute on function public.club_message_alert(text, uuid) to anon, authenticated;
+grant execute on function public.purchase_alert(text) to anon, authenticated;
