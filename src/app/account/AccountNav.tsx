@@ -14,6 +14,7 @@ const ITEMS = [
   { href: "/account", label: "Dashboard", icon: "▦" },
   { href: "/account/posts", label: "Posts", icon: "✎" },
   { href: "/account/supporters", label: "Supporters", icon: "♡" },
+  { href: "/account/messages", label: "Messages", icon: "✉" },
   { href: "/account/insights", label: "Insights", icon: "📈" },
   { href: "/account/payouts", label: "Payouts", icon: "৳" },
   { href: "/account/my-page", label: "My page", icon: "◍" },

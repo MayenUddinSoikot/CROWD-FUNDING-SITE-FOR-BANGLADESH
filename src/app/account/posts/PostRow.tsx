@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Card } from "@/components/ui";
 import { PostEditForm } from "../supporters/Forms";
 import { removePost } from "../supporters/actions";
+import { audience as audienceInfo, type Audience } from "@/lib/audience";
+import { formatTaka } from "@/lib/format";
 
 export type EditablePost = {
   id: string;
@@ -13,7 +15,8 @@ export type EditablePost = {
   image_urls: string[] | null;
   video_url: string | null;
   video_seconds: number | null;
-  members_only: boolean;
+  audience: Audience;
+  price: number | null;
   created_at: string;
 };
 
@@ -28,9 +31,11 @@ function when(iso: string): string {
 export function PostRow({
   post,
   userId,
+  hasExclusiveTier,
 }: {
   post: EditablePost;
   userId: string;
+  hasExclusiveTier: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const shots = post.image_urls?.length
@@ -59,7 +64,9 @@ export function PostRow({
             <span className="block truncate font-semibold">{post.title}</span>
             <span className="text-xs text-muted">
               {when(post.created_at)} ·{" "}
-              {post.members_only ? "Supporters only" : "Public"}
+              {audienceInfo(post.audience).emoji}{" "}
+              {audienceInfo(post.audience).label}
+              {post.price ? ` · ${formatTaka(post.price)} to buy` : ""}
               {bits.length > 0 ? ` · ${bits.join(" · ")}` : ""}
             </span>
           </span>
@@ -90,6 +97,7 @@ export function PostRow({
         <PostEditForm
           userId={userId}
           post={post}
+          hasExclusiveTier={hasExclusiveTier}
           onDone={() => setEditing(false)}
         />
       ) : null}

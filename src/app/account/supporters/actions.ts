@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { isAudience, MIN_POST_PRICE, type Audience } from "@/lib/audience";
 
 /* `saved` changes on every successful save. A form cannot tell two
    identical success messages apart, so it uses this to know when to
@@ -33,6 +34,18 @@ export async function addTier(
   if (name.length < 2) return { error: "Give the tier a name." };
   if (amount < 10) return { error: "The monthly amount must be at least ৳10." };
 
+  const exclusive = formData.get("is_exclusive") === "on";
+
+  // Only one club. Clearing the others first means a creator who ticks
+  // the box twice ends up with the tier they ticked last, not two
+  // clubs and posts that half of them cannot read.
+  if (exclusive) {
+    await supabase
+      .from("membership_tiers")
+      .update({ is_exclusive: false })
+      .eq("creator_id", user.id);
+  }
+
   const { error } = await supabase.from("membership_tiers").insert({
     creator_id: user.id,
     name,
@@ -40,6 +53,7 @@ export async function addTier(
     amount,
     perks: perks || null,
     position: amount,
+    is_exclusive: exclusive,
   });
 
   if (error) {
@@ -71,6 +85,25 @@ export async function removeTier(formData: FormData): Promise<void> {
   revalidatePath("/account/supporters");
 }
 
+/* Who the post is for, and what one copy costs.
+
+   The price is only meaningful on a locked post and the database says
+   so too, so an "everyone" post drops any price that came with it
+   rather than failing the save on a field the creator cannot see. */
+function audienceAndPrice(formData: FormData): {
+  audience: Audience;
+  price: number | null;
+} {
+  const raw = formData.get("audience");
+  const choice: Audience = isAudience(raw) ? raw : "everyone";
+  if (choice === "everyone") return { audience: choice, price: null };
+
+  const amount = Math.round(Number(formData.get("price")));
+  const price =
+    Number.isFinite(amount) && amount >= MIN_POST_PRICE ? amount : null;
+  return { audience: choice, price };
+}
+
 export async function addPost(
   _prev: FormState,
   formData: FormData
@@ -87,7 +120,7 @@ export async function addPost(
     Number.isFinite(rawSeconds) && rawSeconds > 0
       ? Math.min(Math.round(rawSeconds), 60 * 60 * 6)
       : null;
-  const membersOnly = formData.get("members_only") === "on";
+  const { audience, price } = audienceAndPrice(formData);
 
   if (title.length < 2) return { error: "Give the post a title." };
 
@@ -101,7 +134,8 @@ export async function addPost(
       image_urls: images.length > 0 ? images : null,
       video_url: videoUrl || null,
       video_seconds: videoUrl ? videoSeconds : null,
-      members_only: membersOnly,
+      audience,
+      price,
     })
     .select("id")
     .single();
@@ -114,9 +148,12 @@ export async function addPost(
   await refreshPostViews(supabase, user.id);
   return {
     saved: (created?.id as string | undefined) ?? String(Date.now()),
-    done: membersOnly
-      ? "Posted for your supporters only."
-      : "Posted on your creator page.",
+    done:
+      audience === "everyone"
+        ? "Posted on your creator page, for everyone."
+        : audience === "fans"
+          ? `Posted for your supporters.${price ? ` Anyone else can buy it for ৳${price}.` : ""}`
+          : `Posted for your exclusive club.${price ? ` Anyone else can buy it for ৳${price}.` : ""}`,
   };
 }
 
@@ -168,7 +205,7 @@ export async function updatePost(
     Number.isFinite(rawSeconds) && rawSeconds > 0
       ? Math.min(Math.round(rawSeconds), 60 * 60 * 6)
       : null;
-  const membersOnly = formData.get("members_only") === "on";
+  const { audience, price } = audienceAndPrice(formData);
 
   if (!id) return { error: "Could not tell which post that was." };
   if (title.length < 2) return { error: "Give the post a headline." };
@@ -184,7 +221,8 @@ export async function updatePost(
       image_urls: images.length > 0 ? images : null,
       video_url: videoUrl || null,
       video_seconds: videoUrl ? videoSeconds : null,
-      members_only: membersOnly,
+      audience,
+      price,
     })
     .eq("id", id)
     .eq("creator_id", user.id);

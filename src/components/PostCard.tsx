@@ -3,6 +3,8 @@ import { PostMedia, formatClock } from "@/components/PostMedia";
 import { SafeImage } from "@/components/SafeImage";
 import type { PostTeaser } from "@/lib/memberships";
 import type { Engagement } from "@/lib/engagement";
+import { behindTheLock, type Audience } from "@/lib/audience";
+import { formatTaka } from "@/lib/format";
 
 /* A creator's post.
 
@@ -51,10 +53,12 @@ function when(iso: string): string {
   });
 }
 
-function LockChip() {
+function LockChip({ audience }: { audience: Audience }) {
+  const club = audience === "exclusive";
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-tint px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-brand-dark">
-      <span aria-hidden="true">🔒</span> Supporters only
+      <span aria-hidden="true">{club ? "✦" : "🔒"}</span>{" "}
+      {club ? "Exclusive club" : "Supporters only"}
     </span>
   );
 }
@@ -204,6 +208,7 @@ export function PostCard({
 
   /* ---------- locked card ---------- */
   if (post.locked) {
+    const inside = behindTheLock(post.locked_photos, post.locked_video);
     return (
       <article className="overflow-hidden rounded-2xl bg-card shadow-soft">
         <div className="relative flex aspect-[16/10] items-center justify-center bg-brand-tint">
@@ -218,7 +223,7 @@ export function PostCard({
           </span>
         </div>
         <div className="p-5">
-          <LockChip />
+          <LockChip audience={post.audience} />
           <Title
             href={postHref}
             className={`mt-2 font-extrabold leading-tight ${
@@ -228,12 +233,27 @@ export function PostCard({
             {post.title}
           </Title>
           <Meta post={post} engagement={engagement} />
-          <Link
-            href={joinHref}
-            className="press mt-4 inline-flex min-h-[44px] items-center rounded-full bg-brand px-5 text-sm font-bold text-white no-underline hover:bg-brand-dark"
-          >
-            Unlock this post
-          </Link>
+          {inside ? (
+            <p className="mt-2 text-sm text-muted">
+              {inside.charAt(0).toUpperCase() + inside.slice(1)} inside.
+            </p>
+          ) : null}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Link
+              href={joinHref}
+              className="press inline-flex min-h-[44px] items-center rounded-full bg-brand px-5 text-sm font-bold text-white no-underline hover:bg-brand-dark"
+            >
+              {post.audience === "exclusive" ? "Join the club" : "Become a supporter"}
+            </Link>
+            {post.price && postHref ? (
+              <Link
+                href={`${postHref}/unlock`}
+                className="press inline-flex min-h-[44px] items-center rounded-full border border-brand px-5 text-sm font-bold text-brand no-underline hover:bg-brand-tint"
+              >
+                Buy it · {formatTaka(post.price)}
+              </Link>
+            ) : null}
+          </div>
         </div>
       </article>
     );

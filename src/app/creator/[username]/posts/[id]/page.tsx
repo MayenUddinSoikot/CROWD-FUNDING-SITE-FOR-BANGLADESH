@@ -7,6 +7,8 @@ import { PostVideo } from "@/components/PostVideo";
 import { SafeImage } from "@/components/SafeImage";
 import { formatClock } from "@/components/PostMedia";
 import { ButtonLink } from "@/components/ui";
+import { PostLock } from "@/components/PostLock";
+import { unlockKeys, unlockedPosts } from "@/lib/unlocks";
 import { LikeButton } from "@/components/LikeButton";
 import { Comments } from "@/components/Comments";
 import { getEngagement, getComments } from "@/lib/engagement";
@@ -22,7 +24,10 @@ import { likedPosts } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-type Params = { params: Promise<{ username: string; id: string }> };
+type Params = {
+  params: Promise<{ username: string; id: string }>;
+  searchParams?: Promise<{ key?: string }>;
+};
 
 function when(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB", {
@@ -47,13 +52,28 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   };
 }
 
-export default async function PostPage({ params }: Params) {
+export default async function PostPage({ params, searchParams }: Params) {
   const { username, id } = await params;
   const creator = await getCreatorByUsername(username);
   if (!creator) notFound();
 
-  const post = await getPostById(creator.id, id);
-  if (!post) notFound();
+  const teaser = await getPostById(creator.id, id);
+  if (!teaser) notFound();
+
+  /* A post somebody bought. The key normally rides in a cookie; a
+     `?key=` in the address is the same credential, which is what makes
+     the link we give them work on another device. */
+  const linkKey = (await searchParams)?.key;
+  const keys = [
+    ...(linkKey && /^[0-9a-f]{32}$/.test(linkKey) ? [linkKey] : []),
+    ...(await unlockKeys()),
+  ];
+  const bought = teaser.locked ? (await unlockedPosts(keys)).get(teaser.id) : undefined;
+
+  // A bought post reads exactly like an open one from here on.
+  const post = bought
+    ? { ...teaser, ...bought, locked: false as const }
+    : teaser;
 
   const name = creator.display_name ?? creator.username;
   const joinHref = `/creator/${creator.username}/join`;
@@ -123,23 +143,16 @@ export default async function PostPage({ params }: Params) {
         </p>
 
         {post.locked ? (
-          <div className="mt-6 rounded-2xl bg-card p-6 text-center shadow-soft sm:p-10">
-            <p className="text-4xl" aria-hidden="true">
-              🔒
-            </p>
-            <p className="mt-3 text-lg font-bold">
-              This one is for {name}&rsquo;s supporters
-            </p>
-            <p className="mx-auto mt-2 max-w-md leading-relaxed text-body">
-              Monthly supporters can read it, and everything else behind the
-              lock. You can see the title and the date without joining — the
-              rest never leaves our database.
-            </p>
-            <div className="mt-6">
-              <ButtonLink href={joinHref} size="lg">
-                Become a supporter
-              </ButtonLink>
-            </div>
+          <div className="mt-6">
+            <PostLock
+              audience={post.audience}
+              price={post.price}
+              photos={post.locked_photos}
+              video={post.locked_video}
+              creatorName={name}
+              joinHref={joinHref}
+              unlockHref={`${here}/unlock`}
+            />
           </div>
         ) : (
           <>

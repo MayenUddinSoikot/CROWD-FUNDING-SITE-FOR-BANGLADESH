@@ -20,19 +20,27 @@ export default async function PostsPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [{ data }, { data: profile }] = await Promise.all([
+  const [{ data }, { data: profile }, { data: tiers }] = await Promise.all([
     supabase
       .from("creator_posts")
       .select(
-        "id, title, body, image_url, image_urls, video_url, video_seconds, members_only, created_at"
+        "id, title, body, image_url, image_urls, video_url, video_seconds, audience, price, created_at"
       )
       .eq("creator_id", user.id)
       .order("created_at", { ascending: false }),
     supabase.from("profiles").select("username").eq("id", user.id).maybeSingle(),
+    supabase
+      .from("membership_tiers")
+      .select("id")
+      .eq("creator_id", user.id)
+      .eq("is_exclusive", true)
+      .eq("active", true)
+      .limit(1),
   ]);
 
   const posts = (data ?? []) as EditablePost[];
   const username = (profile?.username as string | null) ?? null;
+  const hasExclusiveTier = (tiers ?? []).length > 0;
 
   return (
     <>
@@ -55,7 +63,7 @@ export default async function PostsPage() {
       <Card className="mt-6 p-5">
         <p className="font-bold">Write a post</p>
         <div className="mt-3">
-          <PostForm userId={user.id} />
+          <PostForm userId={user.id} hasExclusiveTier={hasExclusiveTier} />
         </div>
       </Card>
 
@@ -81,7 +89,7 @@ export default async function PostsPage() {
         <ul className="mt-4 space-y-2">
           {posts.map((p) => (
             <li key={p.id}>
-              <PostRow post={p} userId={user.id} />
+              <PostRow post={p} userId={user.id} hasExclusiveTier={hasExclusiveTier} />
             </li>
           ))}
         </ul>

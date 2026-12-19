@@ -4,6 +4,8 @@ import { useActionState, useState } from "react";
 import { addTier, addPost, updatePost } from "./actions";
 import { Button, inputClass } from "@/components/ui";
 import { PostMediaUpload } from "@/components/PostMediaUpload";
+import { AudiencePicker } from "@/components/AudiencePicker";
+import type { Audience } from "@/lib/audience";
 
 /* Both forms keep every field controlled: React clears uncontrolled
    inputs once an action finishes, including when it finishes with an
@@ -36,6 +38,7 @@ export function TierForm() {
   const [nameBn, setNameBn] = useState("");
   const [amount, setAmount] = useState("200");
   const [perks, setPerks] = useState("");
+  const [exclusive, setExclusive] = useState(false);
 
   return (
     <form action={action}>
@@ -97,6 +100,23 @@ export function TierForm() {
         className={inputClass}
       />
 
+      <label className="mt-4 flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          name="is_exclusive"
+          checked={exclusive}
+          onChange={(e) => setExclusive(e.target.checked)}
+          className="mt-0.5 h-4 w-4"
+        />
+        <span>
+          ✦ This is my exclusive club
+          <span className="block text-xs text-muted">
+            Club members get your exclusive posts and can message you
+            directly. Only one tier can be the club — ticking this moves it.
+          </span>
+        </span>
+      </label>
+
       <Notice state={state} />
 
       <Button type="submit" disabled={pending} className="mt-4">
@@ -106,14 +126,19 @@ export function TierForm() {
   );
 }
 
-export function PostForm({ userId }: { userId: string }) {
+export function PostForm({
+  userId,
+  hasExclusiveTier,
+}: {
+  userId: string;
+  hasExclusiveTier: boolean;
+}) {
   const [state, action, pending] = useActionState(addPost, undefined);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
   const [videoUrl, setVideoUrl] = useState("");
   const [videoSeconds, setVideoSeconds] = useState<number | null>(null);
-  const [membersOnly, setMembersOnly] = useState(false);
 
   /* A saved post leaves an empty sheet behind, ready for the next one.
      Adjusting state during render is React's documented way to reset
@@ -169,22 +194,7 @@ export function PostForm({ userId }: { userId: string }) {
         }}
       />
 
-      <label className="mt-4 flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
-          name="members_only"
-          checked={membersOnly}
-          onChange={(e) => setMembersOnly(e.target.checked)}
-          className="mt-0.5 h-4 w-4"
-        />
-        <span>
-          Supporters only
-          <span className="block text-xs text-muted">
-            Only people paying you monthly can read it. Leave unticked and it
-            shows on your public creator page.
-          </span>
-        </span>
-      </label>
+      <AudiencePicker hasExclusiveTier={hasExclusiveTier} />
 
       <Notice state={state} />
 
@@ -204,8 +214,10 @@ export function PostEditForm({
   userId,
   post,
   onDone,
+  hasExclusiveTier,
 }: {
   userId: string;
+  hasExclusiveTier: boolean;
   post: {
     id: string;
     title: string;
@@ -214,7 +226,8 @@ export function PostEditForm({
     image_urls: string[] | null;
     video_url: string | null;
     video_seconds: number | null;
-    members_only: boolean;
+    audience: Audience;
+    price: number | null;
   };
   onDone: () => void;
 }) {
@@ -232,7 +245,6 @@ export function PostEditForm({
   const [videoSeconds, setVideoSeconds] = useState<number | null>(
     post.video_seconds ?? null
   );
-  const [membersOnly, setMembersOnly] = useState(post.members_only);
 
 
   return (
@@ -276,21 +288,11 @@ export function PostEditForm({
         }}
       />
 
-      <label className="mt-4 flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
-          name="members_only"
-          checked={membersOnly}
-          onChange={(e) => setMembersOnly(e.target.checked)}
-          className="mt-0.5 h-4 w-4"
-        />
-        <span>
-          Supporters only
-          <span className="block text-xs text-muted">
-            Only people paying you monthly can read it.
-          </span>
-        </span>
-      </label>
+      <AudiencePicker
+        hasExclusiveTier={hasExclusiveTier}
+        defaultAudience={post.audience}
+        defaultPrice={post.price}
+      />
 
       <Notice state={state} />
 

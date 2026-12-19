@@ -1,4 +1,5 @@
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase/anon";
+import type { Audience } from "@/lib/audience";
 
 /* Monthly memberships.
 
@@ -15,6 +16,7 @@ export type MembershipTier = {
   amount: number;
   perks: string | null;
   position: number;
+  is_exclusive: boolean;
 };
 
 export type PublicSupporter = {
@@ -36,6 +38,13 @@ export type PostTeaser = {
   /** Length of an uploaded clip, for the duration badge. */
   video_seconds: number | null;
   locked: boolean;
+  /** Who it is for. A locked card says which door it is behind. */
+  audience: Audience;
+  /** Set when this one post can be bought on its own. */
+  price: number | null;
+  /** How much is behind the lock, without handing any of it over. */
+  locked_photos: number | null;
+  locked_video: boolean | null;
   created_at: string;
 };
 
@@ -58,7 +67,7 @@ export async function getTiers(creatorId: string): Promise<MembershipTier[]> {
   try {
     const { data, error } = await getSupabaseClient()
       .from("public_membership_tiers")
-      .select("id, creator_id, name, name_bn, amount, perks, position")
+      .select("id, creator_id, name, name_bn, amount, perks, position, is_exclusive")
       .eq("creator_id", creatorId)
       .order("position", { ascending: true })
       .order("amount", { ascending: true });
@@ -122,7 +131,7 @@ export async function getPostById(
     const { data, error } = await getSupabaseClient()
       .from("public_creator_post_teasers")
       .select(
-        "id, title, body, image_url, image_urls, video_url, video_seconds, locked, created_at"
+        "id, title, body, image_url, image_urls, video_url, video_seconds, locked, audience, price, locked_photos, locked_video, created_at"
       )
       .eq("creator_id", creatorId)
       .eq("id", postId)
@@ -146,7 +155,7 @@ export async function getPostTeasers(
     const { data, error } = await getSupabaseClient()
       .from("public_creator_post_teasers")
       .select(
-        "id, title, body, image_url, image_urls, video_url, video_seconds, locked, created_at"
+        "id, title, body, image_url, image_urls, video_url, video_seconds, locked, audience, price, locked_photos, locked_video, created_at"
       )
       .eq("creator_id", creatorId)
       .order("created_at", { ascending: false })

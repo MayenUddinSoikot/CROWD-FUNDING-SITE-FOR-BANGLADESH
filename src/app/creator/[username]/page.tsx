@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { SocialIcon, socialBackground } from "@/components/SocialIcon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { unlockKeys, unlockedPosts } from "@/lib/unlocks";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase/anon";
 import type { Campaign, PublicCreator } from "@/lib/types";
 import { SOCIAL_PLATFORMS } from "@/lib/types";
@@ -134,12 +135,23 @@ export default async function CreatorProfilePage({
   const creator = await getCreator(username);
   if (!creator) notFound();
 
-  const [campaigns, tiers, supporters, posts] = await Promise.all([
+  const [campaigns, tiers, supporters, teasers, keys] = await Promise.all([
     getCreatorCampaigns(creator.id),
     getTiers(creator.id),
     getSupporters(creator.id),
     getPostTeasers(creator.id, 24),
+    unlockKeys(),
   ]);
+
+  /* A post this reader has bought should simply be open here, not a
+     locked card with a "you already paid for this" asterisk. */
+  const bought = teasers.some((t) => t.locked)
+    ? await unlockedPosts(keys)
+    : new Map();
+  const posts = teasers.map((t) => {
+    const mine = t.locked ? bought.get(t.id) : undefined;
+    return mine ? { ...t, ...mine, locked: false } : t;
+  });
 
   const name = creator.display_name ?? creator.username;
   const totalRaised = campaigns.reduce(

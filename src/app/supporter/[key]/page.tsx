@@ -6,7 +6,25 @@ import { formatTaka } from "@/lib/format";
 import { Card, ButtonLink } from "@/components/ui";
 import { CancelMembership } from "./CancelMembership";
 import { PostMedia } from "@/components/PostMedia";
-import type { CreatorPost } from "@/lib/memberships";
+import { ClubChat } from "./ClubChat";
+import type { ClubMessage } from "@/lib/club";
+import { audience as audienceInfo, type Audience } from "@/lib/audience";
+
+/* What supporter_posts hands back: everything they may read, plus a
+   stripped stub for anything above their tier. */
+type SupporterPost = {
+  id: string;
+  title: string;
+  body: string | null;
+  image_url: string | null;
+  image_urls: string[] | null;
+  video_url: string | null;
+  video_seconds: number | null;
+  audience: Audience;
+  price: number | null;
+  locked: boolean;
+  created_at: string;
+};
 import { SafeImage } from "@/components/SafeImage";
 
 /* A supporter's own page, reached only by the secret link they were
@@ -28,6 +46,7 @@ type View = {
   started_at: string;
   next_due_at: string;
   status: string;
+  is_exclusive: boolean;
 };
 
 function formatDate(iso: string): string {
@@ -55,8 +74,16 @@ export default async function SupporterPage({
   const view = (viewResult.data as View[] | null)?.[0];
   if (!view) notFound();
 
-  const posts = (postsResult.data ?? []) as CreatorPost[];
+  const posts = (postsResult.data ?? []) as SupporterPost[];
   const cancelled = view.status !== "active";
+
+  /* The club chat, only for the tier that is the club. Reading the
+     thread is also what marks it read, so it is fetched here rather
+     than inside the component. */
+  const inClub = view.is_exclusive && !cancelled;
+  const messages = inClub
+    ? (((await supabase.rpc("club_thread", { p_key: key })).data ?? []) as ClubMessage[])
+    : [];
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-10 sm:px-6 sm:py-14">
@@ -113,6 +140,14 @@ export default async function SupporterPage({
         )}
       </Card>
 
+      {inClub ? (
+        <ClubChat
+          accessKey={key}
+          creatorName={view.creator_name}
+          messages={messages}
+        />
+      ) : null}
+
       {/* Posts */}
       <h2 className="mt-10 text-2xl font-extrabold">
         Posts from {view.creator_name}
@@ -137,9 +172,10 @@ export default async function SupporterPage({
                 />
                 <div className="p-5">
                   <div className="flex flex-wrap items-center gap-2">
-                    {post.members_only ? (
-                      <span className="rounded-full bg-brand-tint px-2.5 py-1 text-[11px] font-bold text-brand-dark">
-                        SUPPORTERS ONLY
+                    {post.audience !== "everyone" ? (
+                      <span className="rounded-full bg-brand-tint px-2.5 py-1 text-[11px] font-bold uppercase text-brand-dark">
+                        {audienceInfo(post.audience).emoji}{" "}
+                        {audienceInfo(post.audience).label}
                       </span>
                     ) : null}
                     <span className="text-xs text-muted">
@@ -147,8 +183,19 @@ export default async function SupporterPage({
                     </span>
                   </div>
                   <p className="mt-2 text-lg font-bold">{post.title}</p>
-                  {post.body ? (
-                    <p className="mt-2 whitespace-pre-line leading-relaxed text-body">
+                  {post.locked ? (
+                    <p className="mt-2 text-sm leading-relaxed text-muted">
+                      This one is for the exclusive club. Move up a tier on{" "}
+                      <Link
+                        href={`/creator/${view.creator_username}/join`}
+                        className="font-bold text-brand hover:underline"
+                      >
+                        {view.creator_name}&rsquo;s page
+                      </Link>{" "}
+                      to read it.
+                    </p>
+                  ) : post.body ? (
+                    <p className="mt-2 whitespace-pre-line text-justify hyphens-auto leading-relaxed text-body">
                       {post.body}
                     </p>
                   ) : null}
