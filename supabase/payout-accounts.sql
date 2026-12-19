@@ -204,3 +204,24 @@ create policy "Owners delete own campaign docs"
         and pa.status = 'locked'
     )
   );
+
+-- The login email for an account. auth.users is not reachable through
+-- the API, and nothing in public duplicates it, so notifying someone
+-- needs this one lookup. An admin may ask for anyone's; anyone else may
+-- only ask for their own, which they already know.
+create or replace function public.account_email(p_user uuid)
+returns text
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+begin
+  if not public.is_admin() and auth.uid() is distinct from p_user then
+    raise exception 'Not allowed.';
+  end if;
+  return (select u.email from auth.users u where u.id = p_user);
+end;
+$$;
+
+revoke all on function public.account_email(uuid) from public;
+grant execute on function public.account_email(uuid) to authenticated;

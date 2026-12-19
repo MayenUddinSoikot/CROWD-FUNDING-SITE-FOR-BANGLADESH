@@ -68,8 +68,23 @@ export default async function AdminPayoutsPage() {
     })
   );
 
-  const waiting = withDocs.filter(({ row }) => row.status === "submitted");
-  const rest = withDocs.filter(({ row }) => row.status !== "submitted");
+  /* One list, not a "waiting" list and an "everyone else" list.
+     Splitting them read better but moved a row between two <ul>s the
+     moment its status changed, and React cannot keep a component's
+     state across different parents — so the result of the click you
+     just made, including whether the email went out, was wiped before
+     you could read it. Sorted the same way, keyed by account, the row
+     keeps its place in the tree and keeps its message. */
+  const sorted = [...withDocs].sort((a, b) => {
+    const waiting = (r: Row) => (r.status === "submitted" ? 0 : 1);
+    return (
+      waiting(a.row) - waiting(b.row) ||
+      +new Date(b.row.updated_at) - +new Date(a.row.updated_at)
+    );
+  });
+  const waitingCount = withDocs.filter(
+    ({ row }) => row.status === "submitted"
+  ).length;
 
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 px-6 pb-16">
@@ -95,26 +110,15 @@ export default async function AdminPayoutsPage() {
         </p>
       ) : null}
 
-      {waiting.length > 0 ? (
+      {rows.length > 0 ? (
         <>
           <h2 className="mt-10 text-lg font-bold">
-            Waiting to be checked ({waiting.length})
+            {waitingCount > 0
+              ? `${waitingCount} waiting to be checked, ${rows.length} in all`
+              : `${rows.length} ${rows.length === 1 ? "account" : "accounts"}, none waiting`}
           </h2>
           <ul className="mt-4 space-y-4">
-            {waiting.map((item) => (
-              <li key={item.row.user_id}>
-                <AccountCard {...item} />
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-
-      {rest.length > 0 ? (
-        <>
-          <h2 className="mt-10 text-lg font-bold">Everyone else</h2>
-          <ul className="mt-4 space-y-4">
-            {rest.map((item) => (
+            {sorted.map((item) => (
               <li key={item.row.user_id}>
                 <AccountCard {...item} />
               </li>
