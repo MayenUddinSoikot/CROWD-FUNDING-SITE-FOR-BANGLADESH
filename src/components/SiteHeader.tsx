@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getSupabaseClient } from "@/lib/supabase/anon";
 import type { Announcement } from "@/lib/types";
 import { SiteNav } from "@/components/SiteNav";
@@ -26,28 +25,16 @@ async function getAnnouncements(): Promise<Announcement[]> {
   }
 }
 
+/* Deliberately asks nothing about who is looking.
+
+   It used to call getUser() here, which reads a cookie, and a cookie
+   read in the root layout opts every page of the site out of caching
+   and prefetching — every visit then waited on a fresh render plus up
+   to three round trips to the database before anything appeared. The
+   nav works out who you are in the browser instead, where the answer
+   is already sitting in local storage. */
 export async function SiteHeader() {
-  let isLoggedIn = false;
-  let isAdmin = false;
-
   const announcements = await getAnnouncements();
-
-  if (isSupabaseConfigured()) {
-    const supabase = await createServerSupabaseClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    isLoggedIn = Boolean(user);
-
-    if (user) {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("is_admin")
-        .eq("id", user.id)
-        .single();
-      isAdmin = Boolean(profile?.is_admin);
-    }
-  }
 
   return (
     <>
@@ -109,7 +96,7 @@ export async function SiteHeader() {
         </form>
 
         <div className="ml-auto">
-          <SiteNav isLoggedIn={isLoggedIn} isAdmin={isAdmin} />
+          <SiteNav />
         </div>
         </div>
       </HeaderShell>

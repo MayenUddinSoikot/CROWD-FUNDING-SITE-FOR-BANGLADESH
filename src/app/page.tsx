@@ -15,8 +15,10 @@ import { getSiteContent, getHiddenSections, text } from "@/lib/site-content";
 import { DashboardPreview } from "@/components/DashboardPreview";
 import { getCreators } from "@/lib/creators";
 
-// Always show fresh donation totals — never a stale build-time snapshot.
-export const dynamic = "force-dynamic";
+/* Re-made in the background every minute instead of rendered from
+   scratch for every visitor. The totals move slowly enough that a
+   minute is not noticeable, and this page is where most people land. */
+export const revalidate = 60;
 
 const CAMPAIGN_FIELDS =
   "id, slug, title, title_bn, summary, summary_bn, story, story_bn, category, goal_amount, raised_amount, status, cover_image_url, beneficiary_name, district, is_recurring, cycle_days, cycle_anchor, ends_at, created_at";

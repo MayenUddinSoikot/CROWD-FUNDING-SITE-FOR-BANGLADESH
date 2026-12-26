@@ -5,7 +5,8 @@ import { getCreators } from "@/lib/creators";
 import { CreatorCard } from "@/components/CreatorCard";
 import { EmptyState, ButtonLink, SectionHeading } from "@/components/ui";
 
-export const dynamic = "force-dynamic";
+// Cached at the edge, re-made in the background every minute.
+export const revalidate = 60;
 export const metadata: Metadata = {
   title: "Creators — Shohay সহায়",
   description:

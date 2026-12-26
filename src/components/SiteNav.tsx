@@ -1,8 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { logout } from "@/app/login/actions";
+import {
+  subscribeToSession,
+  sessionSnapshot,
+  serverSessionSnapshot,
+} from "@/lib/session-store";
 
 type MenuItem = { title: string; subtitle: string; href: string };
 
@@ -75,13 +80,14 @@ function Dropdown({
   );
 }
 
-export function SiteNav({
-  isLoggedIn,
-  isAdmin,
-}: {
-  isLoggedIn: boolean;
-  isAdmin: boolean;
-}) {
+export function SiteNav() {
+  /* Asked here rather than handed down from the server: one cookie
+     read in the root layout makes every page of the site uncacheable. */
+  const { signedIn: isLoggedIn, isAdmin } = useSyncExternalStore(
+    subscribeToSession,
+    sessionSnapshot,
+    serverSessionSnapshot
+  );
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
   const [section, setSection] = useState<string | null>(null);
