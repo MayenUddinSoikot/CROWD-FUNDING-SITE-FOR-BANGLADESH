@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase/anon";
 import type { Campaign, CampaignCategory, SiteMedia } from "@/lib/types";
-import { CATEGORY_LABELS } from "@/lib/types";
 import { MediaFrame } from "@/components/MediaTile";
 import { ButtonLink, Card, EmptyState, SectionHeading } from "@/components/ui";
 import { CreatorCard } from "@/components/CreatorCard";
@@ -79,19 +78,9 @@ async function getSiteMedia(): Promise<SiteMedia[]> {
   }
 }
 
-export default async function Home({
-  searchParams,
-}: {
-  searchParams: Promise<{ category?: string }>;
-}) {
-  const { category } = await searchParams;
-  const activeCategory =
-    category && category in CATEGORY_LABELS
-      ? (category as CampaignCategory)
-      : null;
-
+export default async function Home() {
   const [campaigns, siteMedia, creators, content, hidden] = await Promise.all([
-    getCampaigns(activeCategory),
+    getCampaigns(null),
     getSiteMedia(),
     getCreators(8),
     getSiteContent(),
