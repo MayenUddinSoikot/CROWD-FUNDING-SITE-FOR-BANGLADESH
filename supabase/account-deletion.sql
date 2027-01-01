@@ -92,3 +92,8 @@ $$;
 
 revoke all on function public.delete_my_account(text) from public;
 grant execute on function public.delete_my_account(text) to authenticated;
+/* Supabase grants EXECUTE on a new public function to anon by
+   default, and revoking from PUBLIC does not take that with it. The
+   function refuses a caller with no auth.uid() anyway, but a signed-
+   out role should not be able to reach it at all. */
+revoke execute on function public.delete_my_account(text) from anon;
