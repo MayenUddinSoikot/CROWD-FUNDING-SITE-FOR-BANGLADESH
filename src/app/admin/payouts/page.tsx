@@ -9,6 +9,7 @@ import {
   type PayoutAccount,
 } from "@/lib/payout";
 import { ReviewForm } from "./ReviewForm";
+import { Settlements, type Settlement } from "./Settlements";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Payout details — Shohay সহায়" };
@@ -86,6 +87,15 @@ export default async function AdminPayoutsPage() {
     ({ row }) => row.status === "submitted"
   ).length;
 
+  /* People who closed their account while still owed money. Empty
+     until pending-settlements.sql has been run. */
+  const { data: settlementRows } = await supabase
+    .from("pending_settlements")
+    .select("*")
+    .order("settled_at", { ascending: true, nullsFirst: true })
+    .order("created_at", { ascending: false });
+  const settlements = (settlementRows ?? []) as Settlement[];
+
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 px-6 pb-16">
       <div className="mt-10 flex flex-wrap items-center justify-between gap-4">
@@ -126,6 +136,8 @@ export default async function AdminPayoutsPage() {
           </ul>
         </>
       ) : null}
+
+      <Settlements rows={settlements} />
     </main>
   );
 }

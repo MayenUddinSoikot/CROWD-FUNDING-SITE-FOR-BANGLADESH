@@ -28,6 +28,12 @@ export default async function MyPage({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
+  /* What they are still owed, so closing the account can say so by
+     name and number rather than in the abstract. Zero if the function
+     has not been installed yet. */
+  const { data: unpaid } = await supabase.rpc("my_unpaid_total");
+  const owed = Number(unpaid ?? 0) || 0;
+
   const fields = "username, display_name, bio, avatar_url";
   const first = await supabase
     .from("profiles")
@@ -156,7 +162,7 @@ export default async function MyPage({
         .
       </p>
 
-      <DeleteAccount />
+      <DeleteAccount owed={owed} />
     </>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { deleteMyAccount } from "@/app/account/delete-actions";
+import { formatTaka } from "@/lib/format";
 
 /* Closing an account, with the consequences said plainly before the
    button rather than in a dialog after it.
@@ -10,7 +11,7 @@ import { deleteMyAccount } from "@/app/account/delete-actions";
    this, and a delete button sitting open under the page is how it
    happens by accident. Typing DELETE is the second lock. */
 
-export function DeleteAccount() {
+export function DeleteAccount({ owed = 0 }: { owed?: number }) {
   const [state, action, pending] = useActionState(deleteMyAccount, undefined);
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
@@ -59,10 +60,23 @@ export function DeleteAccount() {
         </li>
       </ul>
 
-      <p className="mt-3 text-sm leading-relaxed text-body">
-        If you have raised money that has not been paid out yet, this will
-        stop and tell you. Write to us first so we can pay you.
-      </p>
+      {owed > 0 ? (
+        <div className="mt-4 rounded-xl border border-warn-ink/20 bg-warn-tint px-4 py-3">
+          <p className="text-sm font-bold text-warn-ink">
+            You are still owed {formatTaka(owed)}.
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-warn-ink">
+            That money belongs to the people your campaign was for, so closing
+            your account does not cancel it. We will keep <b>only</b> what it
+            takes to pay you — the name, phone and account number on your
+            payout details — and a note for our team to settle it. Your ID
+            document is deleted with everything else.
+          </p>
+          <p className="mt-2 text-sm leading-relaxed text-warn-ink">
+            If you would rather be paid first, write to us before closing.
+          </p>
+        </div>
+      ) : null}
 
       <form action={action} className="mt-5">
         <label className="block text-sm font-bold" htmlFor="confirm-delete">
