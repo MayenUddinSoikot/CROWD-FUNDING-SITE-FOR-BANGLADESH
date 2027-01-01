@@ -3,6 +3,12 @@
 import { cookies } from "next/headers";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase/anon";
 import { REFERRAL_COOKIE, cleanUsername } from "@/lib/referral";
+import {
+  paymentsConfigured,
+  createPaymentSession,
+  newTransactionId,
+} from "@/lib/sslcommerz";
+import { SITE_URL } from "@/lib/email";
 
 /* Who gets the credit for bringing this donor in.
 
@@ -35,7 +41,10 @@ async function resolveReferrer(): Promise<{
 
 export type DonationState =
   | { error?: string; pledged?: false }
+  /** Recorded, but no money was taken: the gateway is not connected. */
   | { pledged: true; amount: number }
+  /** Send the donor to the gateway to pay. */
+  | { payAt: string }
   | undefined;
 
 export async function startDonation(
@@ -66,6 +75,8 @@ export async function startDonation(
   const isEmail = contact.includes("@");
 
   const referrer = await resolveReferrer();
+  const live = paymentsConfigured();
+  const tranId = newTransactionId();
 
   const supabase = getSupabaseClient();
   const row = {
@@ -80,11 +91,17 @@ export async function startDonation(
     // Only sent when ticked, so donations keep working before
     // creator-page.sql has been run.
     ...(isMonthly ? { is_monthly: true } : {}),
-    // DEMO: mark paid immediately so the donation + message + live counter
-    // show while testing. When SSLCommerz is added, insert 'initiated' here
-    // and let the verified payment callback set 'paid'.
-    status: "paid",
-    paid_at: new Date().toISOString(),
+    /* Nothing is paid until SSLCommerz says so. The row starts here
+       as a record of the intent, carrying the transaction id that the
+       gateway will quote back to us, and only the confirmed callback
+       moves it to 'paid'.
+
+       Without a gateway connected it stays a pledge, which is what it
+       always was, and the screen says so rather than claiming money
+       changed hands. */
+    status: live ? "initiated" : "paid",
+    tran_id: live ? tranId : null,
+    paid_at: live ? null : new Date().toISOString(),
   };
 
   let { error } = await supabase
@@ -102,5 +119,36 @@ export async function startDonation(
     return { error: "Could not record the donation. Please try again." };
   }
 
-  return { pledged: true, amount };
+  if (!live) return { pledged: true, amount };
+
+  /* Open a payment and hand back where to send them. The campaign's
+     slug rides in the return URLs so the gateway brings them back to
+     the page they came from. */
+  const slug = String(formData.get("slug") ?? "").trim();
+  const backTo = (on: string) =>
+    `${SITE_URL}/api/payments/sslcommerz?on=${on}` +
+    (slug ? `&c=${encodeURIComponent(slug)}` : "");
+
+  const session = await createPaymentSession({
+    tranId,
+    amount: amount + tip,
+    productName: "Donation through Shohay",
+    customerName: donorName || "Shohay donor",
+    customerEmail: contact && isEmail ? contact : null,
+    customerPhone: contact && !isEmail ? contact : null,
+    successUrl: backTo("success"),
+    failUrl: backTo("fail"),
+    cancelUrl: backTo("cancel"),
+    ipnUrl: backTo("ipn"),
+  });
+
+  if (!session.ok) {
+    await supabase.rpc("fail_donation", {
+      p_tran_id: tranId,
+      p_reason: session.reason,
+    });
+    return { error: `${session.reason} Nothing has been charged.` };
+  }
+
+  return { payAt: session.url };
 }

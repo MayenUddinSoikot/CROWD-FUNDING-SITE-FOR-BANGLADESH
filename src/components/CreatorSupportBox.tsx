@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { PayRedirect } from "@/components/PayRedirect";
 import Link from "next/link";
 import { startDonation } from "@/app/campaigns/[slug]/donate-actions";
 import { formatTaka } from "@/lib/format";
@@ -35,7 +36,12 @@ export function CreatorSupportBox({
   const tip = addTip ? Math.round(amount * TIP_RATE) : 0;
   const total = amount + tip;
 
-  if (state?.pledged) {
+  // Payments are live: hand them over to the gateway.
+  if (state && "payAt" in state && state.payAt) {
+    return <PayRedirect url={state.payAt} />;
+  }
+
+  if (state && "pledged" in state && state.pledged) {
     return (
       <div className="rounded-2xl border border-brand/30 bg-brand/10 p-6 text-center">
         <p className="text-3xl">☕</p>
@@ -66,6 +72,8 @@ export function CreatorSupportBox({
       className="rounded-2xl border border-foreground/10 bg-card p-6 shadow-sm"
     >
       <input type="hidden" name="campaign_id" value={campaignId} />
+      {/* So the gateway brings them back to this campaign. */}
+      <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="amount" value={amount} />
       <input type="hidden" name="tip_amount" value={tip} />
 
@@ -174,7 +182,7 @@ export function CreatorSupportBox({
         </span>
       </label>
 
-      {state?.error ? (
+      {state && "error" in state && state.error ? (
         <p className="mt-3 text-sm text-accent">{state.error}</p>
       ) : null}
 

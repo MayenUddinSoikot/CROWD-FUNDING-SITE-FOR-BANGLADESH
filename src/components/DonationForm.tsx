@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { PayRedirect } from "@/components/PayRedirect";
 import Link from "next/link";
 import { startDonation } from "@/app/campaigns/[slug]/donate-actions";
 import { formatTaka } from "@/lib/format";
@@ -42,7 +43,12 @@ export function DonationForm({
   );
   const total = effectiveAmount + tip;
 
-  if (state?.pledged) {
+  // Payments are live: hand them over to the gateway.
+  if (state && "payAt" in state && state.payAt) {
+    return <PayRedirect url={state.payAt} />;
+  }
+
+  if (state && "pledged" in state && state.pledged) {
     return (
       <div className="rounded-2xl bg-brand-tint p-8 text-center shadow-soft">
         <p className="text-lg font-semibold text-brand">
@@ -66,6 +72,8 @@ export function DonationForm({
   return (
     <form action={action}>
       <input type="hidden" name="campaign_id" value={campaignId} />
+      {/* So the gateway brings them back to this campaign. */}
+      <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="amount" value={effectiveAmount || 0} />
       <input type="hidden" name="tip_amount" value={tip} />
 
@@ -254,7 +262,7 @@ export function DonationForm({
         </div>
       </div>
 
-      {state?.error ? (
+      {state && "error" in state && state.error ? (
         <p className="mt-3 text-sm text-accent">{state.error}</p>
       ) : null}
 

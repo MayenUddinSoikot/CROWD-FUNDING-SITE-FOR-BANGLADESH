@@ -5,6 +5,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { Card, ButtonLink } from "@/components/ui";
 import { CreatorProfileForm } from "../CreatorProfileForm";
+import { DeleteAccount } from "@/components/DeleteAccount";
 import { PublishToggle } from "./PublishToggle";
 import { AccountKindCard } from "@/components/AccountKindCard";
 import { siteUrl } from "@/app/layout";
@@ -154,6 +155,8 @@ export default async function MyPage({
         </Link>
         .
       </p>
+
+      <DeleteAccount />
     </>
   );
 }
