@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { SocialIcon, socialBackground } from "@/components/SocialIcon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { unlockKeys, unlockedPosts } from "@/lib/unlocks";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase/anon";
 import type { Campaign, PublicCreator } from "@/lib/types";
 import { SOCIAL_PLATFORMS } from "@/lib/types";
@@ -11,6 +10,7 @@ import { CampaignCard } from "@/components/CampaignCard";
 import { CreatorSupportBox } from "@/components/CreatorSupportBox";
 import { CreatorTabs } from "@/components/CreatorTabs";
 import { PostCard } from "@/components/PostCard";
+import { UnlockAwarePostCard } from "@/components/UnlockAwarePostCard";
 import { getEngagementMap } from "@/lib/engagement";
 import type { Engagement } from "@/lib/engagement";
 import { EmptyState, ButtonLink } from "@/components/ui";
@@ -24,7 +24,33 @@ import {
   type PostTeaser,
 } from "@/lib/memberships";
 
-export const dynamic = "force-dynamic";
+/* Cached, and re-made in the background every minute.
+
+   It used to read the unlock cookie here, to open any post this
+   reader had bought — which meant rendering the whole page afresh for
+   every visitor on the chance that one of them had paid for one post.
+   A locked card now asks for itself, after the page has arrived. */
+export const revalidate = 60;
+
+/* The published creator pages, built ahead of time. A [username]
+   route is otherwise rendered on demand and not cached, whatever
+   revalidate says. Someone who publishes after a build is rendered on
+   first request and cached from then on. */
+export async function generateStaticParams() {
+  if (!isSupabaseConfigured()) return [];
+  try {
+    const { data, error } = await getSupabaseClient()
+      .from("public_creators")
+      .select("username")
+      .limit(500);
+    if (error || !data) return [];
+    return data
+      .map((row) => ({ username: row.username as string }))
+      .filter((row) => Boolean(row.username));
+  } catch {
+    return [];
+  }
+}
 
 const CREATOR_FIELDS = "id, username, display_name, bio, avatar_url";
 
@@ -135,23 +161,12 @@ export default async function CreatorProfilePage({
   const creator = await getCreator(username);
   if (!creator) notFound();
 
-  const [campaigns, tiers, supporters, teasers, keys] = await Promise.all([
+  const [campaigns, tiers, supporters, posts] = await Promise.all([
     getCreatorCampaigns(creator.id),
     getTiers(creator.id),
     getSupporters(creator.id),
     getPostTeasers(creator.id, 24),
-    unlockKeys(),
   ]);
-
-  /* A post this reader has bought should simply be open here, not a
-     locked card with a "you already paid for this" asterisk. */
-  const bought = teasers.some((t) => t.locked)
-    ? await unlockedPosts(keys)
-    : new Map();
-  const posts = teasers.map((t) => {
-    const mine = t.locked ? bought.get(t.id) : undefined;
-    return mine ? { ...t, ...mine, locked: false } : t;
-  });
 
   const name = creator.display_name ?? creator.username;
   const totalRaised = campaigns.reduce(
@@ -367,7 +382,7 @@ export default async function CreatorProfilePage({
                        actually looks for an old post. */
                     <div className="rounded-2xl bg-card px-5 shadow-soft">
                       {posts.map((p) => (
-                        <PostCard
+                        <Card
                           key={p.id}
                           post={p}
                           joinHref={joinHref}
@@ -443,6 +458,17 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 /* ---------- Panels ---------- */
 
+/* An open post is plain markup. A locked one gets the client wrapper
+   that can open it for whoever bought it, so no JavaScript is spent
+   on the posts that need none. */
+function Card(props: React.ComponentProps<typeof PostCard>) {
+  return props.post.locked ? (
+    <UnlockAwarePostCard {...props} />
+  ) : (
+    <PostCard {...props} />
+  );
+}
+
 function HomePanel({
   name,
   featured,
@@ -495,7 +521,7 @@ function HomePanel({
               target ? "lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]" : ""
             }`}
           >
-            <PostCard
+            <Card
               post={featured}
               joinHref={joinHref}
               postHref={`${postBase}/${featured.id}`}
@@ -535,7 +561,7 @@ function HomePanel({
                 key={p.id}
                 className="w-[78vw] shrink-0 snap-start sm:w-auto sm:shrink"
               >
-                <PostCard
+                <Card
                   post={p}
                   joinHref={joinHref}
                   postHref={`${postBase}/${p.id}`}
