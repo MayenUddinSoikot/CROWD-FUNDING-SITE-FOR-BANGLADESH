@@ -24,9 +24,21 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
    does not trip this project's lint rule against setting state in an
    effect. */
 
-export type SessionState = { signedIn: boolean; isAdmin: boolean };
+export type SessionState = {
+  signedIn: boolean;
+  isAdmin: boolean;
+  /** Who, for deciding whether they own the thing on screen. */
+  userId: string | null;
+  /** Their handle, for crediting a share link back to them. */
+  username: string | null;
+};
 
-const SIGNED_OUT: SessionState = { signedIn: false, isAdmin: false };
+const SIGNED_OUT: SessionState = {
+  signedIn: false,
+  isAdmin: false,
+  userId: null,
+  username: null,
+};
 
 let state: SessionState = SIGNED_OUT;
 let started = false;
@@ -36,7 +48,13 @@ const listeners = new Set<() => void>();
 function publish(next: SessionState) {
   // Same values, same object: useSyncExternalStore compares by identity
   // and would otherwise re-render on every auth event.
-  if (next.signedIn === state.signedIn && next.isAdmin === state.isAdmin) return;
+  if (
+    next.signedIn === state.signedIn &&
+    next.isAdmin === state.isAdmin &&
+    next.userId === state.userId &&
+    next.username === state.username
+  )
+    return;
   state = next;
   listeners.forEach((l) => l());
 }
@@ -55,19 +73,24 @@ function start() {
       return;
     }
 
-    publish({ signedIn: true, isAdmin: state.isAdmin });
+    publish({ ...state, signedIn: true, userId: user.id });
 
     // Once per signed-in user per tab, and never blocking a page.
     if (adminAskedFor !== user.id) {
       adminAskedFor = user.id;
       supabase
         .from("profiles")
-        .select("is_admin")
+        .select("is_admin, username")
         .eq("id", user.id)
         .maybeSingle()
         .then(({ data }) => {
           if (adminAskedFor === user.id) {
-            publish({ signedIn: true, isAdmin: Boolean(data?.is_admin) });
+            publish({
+              signedIn: true,
+              userId: user.id,
+              isAdmin: Boolean(data?.is_admin),
+              username: (data?.username as string | null) ?? null,
+            });
           }
         });
     }

@@ -4,7 +4,6 @@ import { SocialIcon } from "@/components/SocialIcon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase/anon";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type {
   Campaign,
   CampaignMedia,
@@ -25,6 +24,7 @@ import { ShareButtons } from "@/components/ShareButtons";
 import { TrackView } from "@/components/TrackView";
 import { MediaCarousel } from "@/components/MediaCarousel";
 import { CampaignUpdateForm } from "@/components/CampaignUpdateForm";
+import { OwnerOnly } from "@/components/ViewerOnly";
 import { ButtonLink, StatusBadge } from "@/components/ui";
 import { SafeImage } from "@/components/SafeImage";
 
@@ -52,10 +52,45 @@ function initialOf(name: string | null | undefined): string {
 }
 
 // Always show fresh donation totals — never a stale build-time snapshot.
-export const dynamic = "force-dynamic";
+/* Cached, and re-made in the background every minute.
+
+   It was force-dynamic only because it asked who was looking, to
+   decide whether to offer the owner an update form and whose name to
+   credit on the share links. Both are now settled in the browser, so
+   the story, the photos and the total no longer wait on a question
+   about the reader. */
+export const revalidate = 60;
 
 const CAMPAIGN_FIELDS =
   "id, slug, title, title_bn, summary, summary_bn, story, story_bn, category, goal_amount, raised_amount, status, cover_image_url, video_url, beneficiary_name, organizer_name, organizer_relationship, campaign_type, occasion, is_recurring, cycle_days, cycle_anchor, district, ends_at, created_at, creator_id";
+
+/* The live campaigns, built as pages ahead of time.
+
+   Without this, Next renders a [slug] route on demand and does not
+   cache the result, which is why `revalidate` alone changed nothing
+   here. With it, these pages are prerendered and then re-made in the
+   background; a campaign approved after the build still works — it is
+   rendered on the first request and cached from then on.
+
+   If the database cannot be reached at build time the list is empty,
+   which costs the prerender and nothing else. */
+export async function generateStaticParams() {
+  if (!isSupabaseConfigured()) return [];
+  try {
+    const { data, error } = await getSupabaseClient()
+      .from("campaigns")
+      .select("slug")
+      .in("status", ["approved", "completed"])
+      .order("created_at", { ascending: false })
+      .limit(500);
+    if (error || !data) return [];
+    return data
+      .map((row) => ({ slug: row.slug as string }))
+      .filter((p) => Boolean(p.slug));
+  } catch {
+    return [];
+  }
+}
 
 async function getCampaign(slug: string): Promise<Campaign | null> {
   if (!isSupabaseConfigured()) return null;
@@ -277,35 +312,6 @@ export default async function CampaignPage({
     (p) => campaign.social_links?.[p.key]
   ).map((p) => ({ ...p, url: campaign.social_links![p.key] }));
 
-  // Can the current viewer post updates? (the creator, or an admin)
-  // Their username comes back too, so the share kit can hand them a link
-  // that credits them for whatever it brings in.
-  let canPostUpdate = false;
-  let viewerUsername: string | null = null;
-  if (isSupabaseConfigured()) {
-    const supabase = await createServerSupabaseClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (user) {
-      const [{ data: owned }, { data: profile }] = await Promise.all([
-        supabase
-          .from("campaigns")
-          .select("id")
-          .eq("id", campaign.id)
-          .eq("creator_id", user.id)
-          .maybeSingle(),
-        supabase
-          .from("profiles")
-          .select("is_admin, username")
-          .eq("id", user.id)
-          .maybeSingle(),
-      ]);
-      canPostUpdate = Boolean(owned) || Boolean(profile?.is_admin);
-      viewerUsername = (profile?.username as string | null) ?? null;
-    }
-  }
-
   const urgent =
     !campaign.is_recurring && remaining !== null && remaining >= 0 && remaining <= 7;
 
@@ -436,11 +442,7 @@ export default async function CampaignPage({
             <div className="mt-6">{donateButton}</div>
 
             <div className="mt-3">
-              <ShareButtons
-                title={campaign.title}
-                slug={campaign.slug}
-                via={viewerUsername}
-              />
+              <ShareButtons title={campaign.title} slug={campaign.slug} />
             </div>
 
             <p className="mt-4 text-center text-xs leading-relaxed text-muted">
@@ -633,11 +635,11 @@ export default async function CampaignPage({
               Updates · <span className="font-bengali">আপডেট</span>
             </h2>
 
-            {canPostUpdate ? (
+            <OwnerOnly creatorId={campaign.creator_id ?? ""}>
               <div className="mt-4">
                 <CampaignUpdateForm campaignId={campaign.id} slug={campaign.slug} />
               </div>
-            ) : null}
+            </OwnerOnly>
 
             {updates.length === 0 ? (
               <p className="mt-4 text-sm opacity-60">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useViewerUsername } from "@/components/ViewerOnly";
 
 /* The share sheet.
 
@@ -43,8 +44,13 @@ export function ShareButtons({
   title: string;
   path?: string;
   slug?: string;
+  /* Who to credit. Left out entirely, the signed-in viewer is used,
+     worked out in the browser so the page around this can be cached.
+     Passed explicitly — null included — that value wins. */
   via?: string | null;
 }) {
+  const viewer = useViewerUsername();
+  const credit = via === undefined ? viewer : via;
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState("");
   const [origin, setOrigin] = useState("");
@@ -57,7 +63,7 @@ export function ShareButtons({
         ? `${window.location.origin}${path}`
         : `${window.location.origin}${window.location.pathname}`;
       setOrigin(window.location.origin);
-      setUrl(via ? `${base}?via=${via}` : base);
+      setUrl(credit ? `${base}?via=${credit}` : base);
     }
     setOpen(true);
   }
@@ -100,7 +106,7 @@ export function ShareButtons({
 
   function cardUrl(format: string): string {
     const q = new URLSearchParams({ format });
-    if (via) q.set("via", via);
+    if (credit) q.set("via", credit);
     return `${origin}/campaigns/${slug}/share-card?${q.toString()}`;
   }
 
